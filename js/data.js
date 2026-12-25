@@ -26,6 +26,16 @@ export function elementCarpani(saldiran, savunan) {
   return 1;
 }
 
+// Element tepkimeleri: `el` elementiyle vuran bir saldırı ya da büyü, `durum` taşıyan rakibe değince olur ve o durumu tüketir.
+// Oyuncuya önceden anlatılmaz; ilk kez görünce deftere yazılır (ipucu: defterde keşfedilmemişken görünen bilmece).
+export const TEPKIME = {
+  buhar:    { ad: 'Buhar', el: 'su', durum: 'burn', sans: 0.5, text: 'Su, yanan rakibe değince ateş söner ve rakibi buhar kaplar: sonraki turunda saldırırsa %50 ihtimalle ıskalar.', kisa: 'rakip ıskalayabilir', ipucu: 'Yanan ormana yağmur inince göz gözü görmez olur.' },
+  patlama:  { ad: 'Patlama', el: 'od', durum: 'poison', oran: 1.3, text: 'Od, zehirli rakibe değince zehir tutuşur: kalan zehir hasarının %130\'u bir anda vurur.', kisa: 'zehir tutuşur', ipucu: 'Yılanın ağusu kıvılcımı sevmez; bir araya gelirlerse dağ inler.' },
+  ezilme:   { ad: 'Ezilme', el: 'yer', durum: 'stun', oran: 0.5, text: 'Yer, sersem rakibe değince onu toprağa gömer: saldırının yarısı kadar ek hasar verir.', kisa: 'ek hasar', ipucu: 'Başı dönene dağ da yıldız gibi görünür; ta ki tepesine inene dek.' },
+  arinma:   { ad: 'Arınma', el: 'ak', durum: 'poison', oran: 1, text: 'Ak, zehirli rakibe değince ağuyu ışığa çevirir: kalan zehir hasarı kadar can kazanırsın.', kisa: 'zehir sana can olur', ipucu: 'Ak ışık düşmanın kanındaki ağuyu bile sahibine şifa eder.' },
+  karaalev: { ad: 'Kara Alev', el: 'kara', durum: 'burn', oran: 0.6, text: 'Kara, yanan rakibe değince ateş kararır ve bölünür: kalan yanık hasarının %60\'ı hem ona hem yedeklerine vurur.', kisa: 'ateş yedeklere sıçrar', ipucu: 'Karanlık ateşi söndürmez; ona kapı kapı gezmeyi öğretir.' },
+};
+
 export const NADIRLIK = {
   yaygin:   { ad: 'Yaygın' },
   nadir:    { ad: 'Nadir' },
@@ -38,6 +48,7 @@ export const NADIRLIK = {
 //  drain: verilen hasarın can olarak dönen oranı, recoil: kendine dönen oran,
 //  heal: sabit iyileşme, healPct: azami canın oranı, cleanse: durumları sil,
 //  self / foe: { stat, mult, turns } güçlendirme/zayıflatma
+// Kart etkileri ek olarak: gonder (kötü durumları rakibe geçir), takas, tepkime (tepkime gücü çarpanı)
 // ult: destan hamlesi (gösterge dolunca, kut harcamaz, tuzakları tetiklemez)
 //  ek efektler: teamHeal (tüm takım), foe2 (ikinci zayıflatma), hits (çoklu vuruş), burnEach
 // yedek: canavar yedekteyken sahadakine verdiği pasif destek
@@ -66,18 +77,18 @@ export const MONSTERS = {
     ],
   },
   sahmeran: {
-    ad: 'Şahmeran', el: 'su', nadirlik: 'epik', hp: 118, atk: 54, def: 52,
+    ad: 'Şahmeran', el: 'su', nadirlik: 'epik', hp: 128, atk: 60, def: 54,
     soz: 'Yılanların bilge sultanı; yeraltı sularının sırrını bilir.',
     ult: { ad: 'Ölümsüzlük Sırrı', el: 'su', p: 0, fx: { teamHeal: 30, cleanse: true, poison: 3 }, text: 'Takımındaki tüm canavarlar 30 can kazanır ve arınır; rakip 3 tur zehirlenir.' },
     yedek: { ad: 'Zehir Bilgisi', fx: { poisonBonus: 5 }, text: 'Yedekteyken rakibin aldığı zehir hasarı 5 artar.' },
     moves: [
       { ad: 'Kuyruk Çarpması', el: 'su', p: 40, c: 0, text: 'Pullu kuyruğuyla sert bir darbe.' },
-      { ad: 'Zehirli Bakış', el: 'su', p: 20, c: 2, fx: { poison: 3 }, text: 'Hafif hasar verir, 3 tur zehirler.' },
+      { ad: 'Zehirli Bakış', el: 'su', p: 30, c: 2, fx: { poison: 3 }, text: 'Hafif hasar verir, 3 tur zehirler.' },
       { ad: 'Bilgelik Dalgası', el: 'su', p: 58, c: 3, fx: { heal: 10 }, text: 'Güçlü dalga; kendisi 10 can kazanır.' },
     ],
   },
   tepegoz: {
-    ad: 'Tepegöz', el: 'yer', nadirlik: 'nadir', hp: 158, atk: 58, def: 60,
+    ad: 'Tepegöz', el: 'yer', nadirlik: 'nadir', hp: 152, atk: 58, def: 59,
     soz: 'Alnında tek gözü olan dev; Oğuz destanlarının korkusu.',
     ult: { ad: 'Tepegöz\'ün Öfkesi', el: 'yer', p: 110, fx: { stun: 1 }, text: '110 güçte Yer saldırısı; rakibi kesin sersemletir.' },
     yedek: { ad: 'Dev Gölgesi', fx: { armor: 4 }, text: 'Yedekteyken sahadaki canavarın aldığı her hasar 4 azalır.' },
@@ -114,14 +125,14 @@ export const MONSTERS = {
 // Yolculukta kazanılan canavarlar (başlangıçta kilitli)
 Object.assign(MONSTERS, {
   tulpar: {
-    ad: 'Tulpar', el: 'ak', nadirlik: 'epik', hp: 122, atk: 62, def: 48, kilit: true,
+    ad: 'Tulpar', el: 'ak', nadirlik: 'epik', hp: 134, atk: 66, def: 52, kilit: true,
     soz: 'Kanatlı at; kahramanları göklerde taşır, rüzgârdan hızlıdır.',
     ult: { ad: 'Gök Seferi', el: 'ak', p: 75, fx: { stun: 1, self: { stat: 'atk', mult: 1.3, turns: 2 } }, text: '75 güçte Ak saldırısı; rakibi kesin sersemletir, gücü 2 tur %30 artar.' },
     yedek: { ad: 'Rüzgâr Ayak', fx: { freeSwitch: true }, text: 'Yedekteyken canavar değiştirmek turunu bitirmez.' },
     moves: [
       { ad: 'Toynak Darbesi', el: 'ak', p: 40, c: 0, text: 'Göğü yaran toynaklar.' },
-      { ad: 'Göğe Yükseliş', el: 'ak', p: 0, c: 2, fx: { self: { stat: 'def', mult: 1.5, turns: 2 }, cleanse: true }, text: 'Bulutların üstüne çıkar: 2 tur zırhı %50 artar, kötü durumları silinir.' },
-      { ad: 'Gök Dalışı', el: 'ak', p: 72, c: 3, text: 'Yüksekten süzülüp çarpar.' },
+      { ad: 'Göğe Yükseliş', el: 'ak', p: 0, c: 2, fx: { self: { stat: 'def', mult: 1.5, turns: 2 }, heal: 12, cleanse: true }, text: 'Bulutların üstüne çıkar: 2 tur zırhı %50 artar, 12 can kazanır, kötü durumları silinir.' },
+      { ad: 'Gök Dalışı', el: 'ak', p: 76, c: 3, text: 'Yüksekten süzülüp çarpar.' },
     ],
   },
   karakoncolos: {
@@ -166,7 +177,7 @@ export const CARDS = {
   cevik_at:     { ad: 'Çevik Tulpar', tur: 'buyu', c: 1, nadirlik: 'yaygin', rune: '\u{10C11}', el: 'ak', fx: { draw: 2 }, text: 'Kanatlı at haber getirir: 2 kart çek.' },
   tamga:        { ad: 'Tamga Taşı', tur: 'surekli', c: 2, nadirlik: 'yaygin', rune: '\u{10C14}', el: 'yer', fx: { armor: 6 }, text: 'Alanda kaldıkça canavarların aldığı her hasar 6 azalır.' },
   od_yagmuru:   { ad: 'Od Yağmuru', tur: 'buyu', c: 2, nadirlik: 'nadir', rune: '\u{10C16}', el: 'od', fx: { dmg: 30 }, text: 'Rakip canavara 30 Od hasarı.' },
-  kut_bereketi: { ad: 'Kut Bereketi', tur: 'buyu', c: 0, nadirlik: 'nadir', rune: '\u{10C43}', el: 'ak', fx: { kut: 2 }, text: 'Bu tur 2 kut kazan.' },
+  kut_bereketi: { ad: 'Kut Bereketi', tur: 'buyu', c: 0, nadirlik: 'nadir', rune: '\u{10C43}', el: 'ak', fx: { kut: 2, uyandir: true }, text: 'Bu tur 2 kut kazan. Aktif canavarın sersemse kendine gelir ve bu tur saldırabilir.' },
   kam_davulu:   { ad: 'Kam Davulu', tur: 'buyu', c: 2, nadirlik: 'nadir', rune: '\u{10C1A}', el: 'kara', fx: { self: { stat: 'atk', mult: 1.3, turns: 3 } }, text: 'Davulun ritmi coşturur: saldırı 3 tur %30 artar.' },
   kara_buyu:    { ad: 'Kara Büyü', tur: 'buyu', c: 2, nadirlik: 'nadir', rune: '\u{10C1E}', el: 'kara', fx: { dmg: 10, poison: 3 }, text: 'Rakibe 10 Kara hasarı ve 3 tur zehir.' },
   bataklik:     { ad: 'Bataklık', tur: 'tuzak', c: 1, nadirlik: 'nadir', rune: '\u{10C21}', el: 'su', fx: { trap: 'miss' }, text: 'Rakip saldırdığında açılır: saldırı ıska geçer.' },
@@ -191,35 +202,53 @@ export const CARDS = {
   ergenekon:    { ad: 'Ergenekon Ocağı', tur: 'surekli', c: 2, nadirlik: 'epik', rune: '\u{10C32}', el: 'od', fx: { burnAura: 0.25 }, text: 'Demir dağı eriten ateş: hasarlı hamlelerin %25 ihtimalle rakibi yakar.' },
   tengri_gozu:  { ad: 'Tengri\'nin Gözü', tur: 'surekli', c: 4, nadirlik: 'efsanevi', rune: '\u{10C3A}', el: 'ak', fx: { reveal: true, kutBonus: 1 }, text: 'Gök her şeyi görür: rakibin kapalı kartlarını görürsün ve her turun başında 1 fazla kut kazanırsın.' },
   kasirga:      { ad: 'Kasırga', tur: 'buyu', c: 2, nadirlik: 'nadir', rune: '\u{10C45}', el: 'ak', fx: { destroy: 1 }, text: 'Bozkır rüzgârı rakibin alanındaki bir kartı savurup yok eder.' },
+  // Faz 1: durum bırakan ve tepkimeleri besleyen kartlar
+  koz_avucu:    { ad: 'Köz Avucu', tur: 'buyu', c: 1, nadirlik: 'yaygin', rune: '\u{10C18}', el: 'od', fx: { burn: 3 }, text: 'Ocaktan bir avuç köz savur: rakip canavar 3 tur yanar.' },
+  sel_baskini:  { ad: 'Sel Baskını', tur: 'buyu', c: 2, nadirlik: 'nadir', rune: '\u{10C3E}', el: 'su', fx: { dmg: 30 }, text: 'Dağdan kopan sel: rakip canavara 30 Su hasarı.' },
+  engerek:      { ad: 'Engerek Yuvası', tur: 'tuzak', c: 1, nadirlik: 'nadir', rune: '\u{10C0B}', el: 'kara', fx: { trap: 'venom' }, text: 'Rakip saldırdığında açılır: saldıran 3 tur zehirlenir.' },
+  ters_yel:     { ad: 'Ters Yel', tur: 'buyu', c: 1, nadirlik: 'nadir', rune: '\u{10C20}', el: 'ak', fx: { gonder: true }, text: 'Rüzgâr yön değiştirir: canavarındaki yanık, zehir ve zayıflıklar rakibe geçer.' },
+  kam_kazani:   { ad: 'Kam Kazanı', tur: 'surekli', c: 2, nadirlik: 'epik', rune: '\u{10C2F}', el: 'od', fx: { tepkime: 1.5 }, text: 'Kazan kaynadıkça, elementlerin birbirine değdiği yerde doğan güç %50 artar.' },
+  takas:        { ad: 'Takas', tur: 'buyu', c: 1, nadirlik: 'nadir', rune: '\u{10C0F}', el: 'kara', fx: { takas: true }, text: 'Rakibe elinden bir kart ver, onun kapalı üç kartından birini seçip al. Düello bitince kartlar sahibine döner.' },
+  // 0.8: otuz kartlık desteler için
+  kopuz:        { ad: 'Kopuz Sesi', tur: 'buyu', c: 2, nadirlik: 'nadir', rune: '\u{10C12}', el: 'ak', fx: { gaugeGain: 40 }, text: 'Dedem Korkut\'un kopuzu yiğidi anlatır: aktif canavarının destan göstergesi 40 dolar.' },
+  surek_avi:    { ad: 'Sürek Avı', tur: 'buyu', c: 3, nadirlik: 'nadir', rune: '\u{10C1F}', el: 'yer', fx: { dmg: 24, benchDmg: 14 }, text: 'Bozkır dört yandan kuşatılır: rakip canavara 24 Yer hasarı, yedektekilere de 14 hasar.' },
+  toy:          { ad: 'Toy Şöleni', tur: 'buyu', c: 3, nadirlik: 'nadir', rune: '\u{10C27}', el: 'yer', fx: { teamHeal: 25, draw: 1 }, text: 'Kazanlar kurulur, kımız dökülür: ayaktaki bütün canavarların 25 can kazanır, 1 kart çek.' },
+  // Ağır kartlar: bir turun olağan 6 kutunu zorlayan ya da aşan kartlar
+  gok_girsin:   { ad: 'Gök Girsin Kızıl Çıksın', tur: 'buyu', c: 5, nadirlik: 'epik', rune: '\u{10C2C}', el: 'od', fx: { dmg: 65 }, text: 'Kılıç üstüne içilen ant: rakip canavara 65 Od hasarı.' },
+  ergenekon_cikis: { ad: 'Ergenekon\'dan Çıkış', tur: 'buyu', c: 7, nadirlik: 'efsanevi', rune: '\u{10C2E}', el: 'od', fx: { dirilt: 1 }, text: 'Yere serilmiş bir canavarın 1 canla sahaya döner. Sonraki turunun başına kadar hiç hasar almaz.' },
+  kalganci_cak: { ad: 'Kalgançı Çak', tur: 'buyu', c: 8, nadirlik: 'efsanevi', rune: '\u{10C3F}', el: 'kara', fx: { dmg: 80, benchDmg: 45, yikim: true }, text: 'Rakip canavara 80 Kara, yedeklerine 45 hasar. İki tarafın dizili kartları (tuzak ve sürekli) ile alan kartı yok olur.' },
   ulgen:        { ad: 'Ülgen\'in Şimşeği', tur: 'buyu', c: 4, nadirlik: 'efsanevi', rune: '\u{10C41}', el: 'ak', fx: { dmg: 55, stun: 0.5 }, text: 'Gök tanrısının öfkesi: 55 Ak hasarı, %50 ihtimalle sersemletir.' },
 };
 
 const cogalt = (obj) => Object.entries(obj).flatMap(([id, n]) => Array(n).fill(id));
 
-// Yeni oyuncunun başlangıç koleksiyonu (21 kart) ve hazır destesi (20 kart)
+// Yeni oyuncunun başlangıç koleksiyonu (32 kart) ve hazır destesi (30 kart)
 export const BASLANGIC = {
-  sifali_ot: 2, demir_kalkan: 2, cevik_at: 2, tamga: 1, sis_perdesi: 2, od_yagmuru: 2, kut_bereketi: 1,
-  kam_davulu: 2, bataklik: 1, kurt_kapani: 1, ocak: 1, kasirga: 1, pusu: 1, ulu_bozkir: 1, bengu_su: 1,
+  sifali_ot: 3, demir_kalkan: 2, cevik_at: 2, tamga: 1, sis_perdesi: 2, od_yagmuru: 2, kut_bereketi: 1, ok_yagmuru: 2, kimiz: 2,
+  kam_davulu: 2, bataklik: 1, kurt_kapani: 1, ocak: 1, kasirga: 1, pusu: 1, ulu_bozkir: 1, bengu_su: 1, koz_avucu: 2,
+  sel_baskini: 1, yel_ana: 1, kopuz: 1, gok_girsin: 1,
 };
-export const BASLANGIC_DESTE = { ...BASLANGIC, demir_kalkan: 1 };
+export const BASLANGIC_DESTE = { ...BASLANGIC };
+delete BASLANGIC_DESTE.ulu_bozkir; delete BASLANGIC_DESTE.pusu;
 
 export const DECKS = {
   oyuncu: cogalt(BASLANGIC_DESTE),
   karaKam: cogalt({
-    sifali_ot: 2, kara_buyu: 3, od_yagmuru: 1, kam_davulu: 2, demir_kalkan: 1, kasirga: 1, cevik_at: 1,
-    kut_bereketi: 1, ayna: 1, bataklik: 1, kurt_kapani: 1, kamin_laneti: 1, oc_atesi: 1, yeralti: 1,
-    hayat_agaci: 1, tamga: 1,
+    sifali_ot: 2, kara_buyu: 3, od_yagmuru: 2, kam_davulu: 2, cevik_at: 2, koz_avucu: 2, takas: 1, kimiz: 2, ok_yagmuru: 2,
+    ayna: 1, engerek: 2, kurt_kapani: 1, kamin_laneti: 1, oc_atesi: 1, yeralti: 1, sis_perdesi: 1, kopuz: 1,
+    hayat_agaci: 1, tamga: 1, demir_kalkan: 1,
   }),
 };
 export { cogalt };
 
 // Ekonomi: akçe, paketler, deste kuralları
 export const EKONOMI = {
+  guncellemePaket: 2, // yeni kartlar gelince eski kayıtlara bir kereliğine
   paketFiyat: 100, paketKart: 5, zafer: 20, yildizPayi: 5, yenilgi: 10, baslangicAkce: 100, hosgeldinPaket: 2, // yıldızPayi: rakibin birinciden sonraki her yıldızı için ek zafer akçesi
   olasilik: { yaygin: 0.54, nadir: 0.3, epik: 0.13, efsanevi: 0.03 },
   fazla: { yaygin: 2, nadir: 5, epik: 15, efsanevi: 40 }, // kopya sınırını aşan kartın akçe karşılığı
-  agirlik: { yeni: 2, eksik: 1, dolu: 0.5 }, yukselt: 0.4, // paketten çıkma ağırlıkları; dolu nadirlikten bir üstüne geçme olasılığı
-  desteBoyu: 20, kopya: { yaygin: 2, nadir: 2, epik: 2, efsanevi: 1 },
+  agirlik: { yeni: 4, eksik: 1, dolu: 0.5 }, yukselt: 0.4, // paketten çıkma ağırlıkları; dolu nadirlikten bir üstüne geçme olasılığı
+  desteBoyu: 30, kopya: { yaygin: 3, nadir: 3, epik: 3, efsanevi: 1 },
 };
 export const zaferAkcesi = (R) => EKONOMI.zafer + EKONOMI.yildizPayi * ((R?.yildiz || 1) - 1);
 
@@ -230,7 +259,7 @@ export const RAKIPLER = [
   {
     id: 'avci', ad: 'Avcı Kaya', unvan: 'Bozkır avcısı', bolge: 'Bozkır', portre: 'avci', yildiz: 1,
     ai: 'kolay', takim: ['tepegoz', 'gokboru', 'zumruduanka'],
-    deste: cogalt({ sifali_ot: 2, demir_kalkan: 2, cevik_at: 2, ok_yagmuru: 2, kimiz: 2, sis_perdesi: 2, od_yagmuru: 2, kurt_kapani: 2, tamga: 1, ulu_bozkir: 1, pusu: 1, kam_davulu: 1 }),
+    deste: cogalt({ sifali_ot: 3, demir_kalkan: 3, cevik_at: 3, ok_yagmuru: 3, kimiz: 3, sis_perdesi: 3, od_yagmuru: 2, kurt_kapani: 2, tamga: 1, ulu_bozkir: 1, pusu: 2, kam_davulu: 2, surek_avi: 2 }),
     odul: { akce: 40, kart: 'ok_yagmuru' },
     giris: ['Hey yolcu! Bu bozkırda kurtları ben avlarım.', 'Kartların varsa göster bakalım; okum hiç şaşmaz!'],
     zafer: 'Vay be... Sen avcı değil, kurdun ta kendisisin. Yolun açık olsun.',
@@ -239,7 +268,7 @@ export const RAKIPLER = [
   {
     id: 'aysu', ad: 'Aysu', unvan: 'Su Ana\'nın bekçisi', bolge: 'Göl', portre: 'aysu', yildiz: 2,
     ai: 'kolay', takim: ['sahmeran', 'tepegoz', 'zumruduanka'],
-    deste: cogalt({ gol_ana: 1, bataklik: 2, sis_perdesi: 2, bengu_su: 2, sifali_ot: 2, kimiz: 2, ayna: 1, cevik_at: 2, demir_kalkan: 2, ok_yagmuru: 2, kurt_kapani: 1, hayat_agaci: 1 }),
+    deste: cogalt({ gol_ana: 1, bataklik: 2, sis_perdesi: 3, sifali_ot: 2, kimiz: 3, cevik_at: 3, demir_kalkan: 3, ok_yagmuru: 3, sel_baskini: 3, yel_ana: 3, bengu_su: 2, hayat_agaci: 1, toy: 1 }),
     odul: { akce: 50, kart: 'gol_ana' },
     giris: ['Su Ana\'nın gölüne kirli ayakla basılmaz.', 'Bu sular her şeyi hatırlar. Bakalım seni nasıl hatırlayacak?'],
     zafer: 'Su seni kabul etti. Göl artık sana da can verir.',
@@ -247,7 +276,7 @@ export const RAKIPLER = [
   },
   {
     id: 'karakam', ad: 'Kara Kam', unvan: 'Erlik\'in elçisi', bolge: 'Kara Orman', portre: 'karakam', yildiz: 3,
-    ai: 'orta', takim: ['albasti', 'yelbegen', 'zumruduanka'],
+    ai: 'orta', takim: ['albasti', 'yelbegen', 'zumruduanka'], eOpts: { kutBonus: 0, destan: 15 },
     deste: DECKS.karaKam,
     odul: { akce: 60, kart: 'kamin_laneti' },
     giris: [
@@ -261,8 +290,8 @@ export const RAKIPLER = [
   {
     id: 'ergene', ad: 'Demirci Ergene', unvan: 'Ergenekon\'un ocakçısı', bolge: 'Demir Dağ', portre: 'demirci', yildiz: 4,
     ai: 'zor', takim: ['yelbegen', 'tepegoz', 'zumruduanka'], eOpts: { kutBonus: 0, destan: 20 },
-    deste: cogalt({ ergenekon: 1, ocak: 1, od_yagmuru: 2, kaf_dagi: 1, kam_davulu: 2, demir_kalkan: 2, tamga: 2, oc_atesi: 1, kurt_kapani: 2, sifali_ot: 2, ok_yagmuru: 2, kut_bereketi: 1, kasirga: 1 }),
-    odul: { akce: 80, canavar: 'tulpar' },
+    deste: cogalt({ ergenekon: 1, ocak: 1, od_yagmuru: 3, kaf_dagi: 1, kam_davulu: 2, demir_kalkan: 2, engerek: 1, tamga: 2, oc_atesi: 1, kurt_kapani: 2, sifali_ot: 3, ok_yagmuru: 2, kut_bereketi: 1, kasirga: 1, gok_girsin: 1, koz_avucu: 2, cevik_at: 2, kimiz: 2 }),
+    odul: { akce: 80, kart: 'ergenekon_cikis', canavar: 'tulpar' },
     giris: ['Dört yüz yıl bu dağın içinde demir döğdük.', 'Ocağım hiç sönmedi. Bakalım senin ateşin ne kadar dayanacak?'],
     zafer: 'Dağı eriten ateşe denk bir yürek... Al, Tulpar artık seninle uçsun.',
     yenilgi: 'Demir dövülmeden kılıç olmaz. Git, tavını al da gel.',
@@ -270,7 +299,7 @@ export const RAKIPLER = [
   {
     id: 'ayaz', ad: 'Ayaz', unvan: 'Ayaz Ata\'nın torunu', bolge: 'Ayaz Yaylası', portre: 'ayaz', yildiz: 4,
     ai: 'zor', takim: ['karakoncolos', 'sahmeran', 'gokboru'], eOpts: { kutBonus: 0, destan: 30 },
-    deste: cogalt({ yel_ana: 2, sis_perdesi: 2, gol_ana: 1, bataklik: 1, ayna: 1, bengu_su: 2, umay: 1, kasirga: 2, cevik_at: 2, demir_kalkan: 2, pusu: 1, kam_davulu: 1, tamga: 1, kut_bereketi: 1 }),
+    deste: cogalt({ yel_ana: 3, sis_perdesi: 2, gol_ana: 1, bataklik: 2, ayna: 1, bengu_su: 1, umay: 1, kasirga: 1, cevik_at: 3, demir_kalkan: 2, pusu: 1, kam_davulu: 1, tamga: 1, kut_bereketi: 1, sel_baskini: 2, ters_yel: 1, koz_avucu: 1, sifali_ot: 2, surek_avi: 1, ok_yagmuru: 1, kopuz: 1 }),
     odul: { akce: 80, canavar: 'karakoncolos' },
     giris: ['Zemheri geldi, yolcu. Kapını çalan kim, bilir misin?', 'Bu yaylada nefesin bile donar.'],
     zafer: 'Buz eridi... Karakoncolos bundan sonra senin kapını bekleyecek.',
@@ -278,9 +307,9 @@ export const RAKIPLER = [
   },
   {
     id: 'erlik', ad: 'Erlik Han', unvan: 'Yeraltının hükümdarı', bolge: 'Yeraltı', portre: 'erlik', yildiz: 5, boss: true,
-    ai: 'zor', takim: ['erlik', 'albasti', 'yelbegen'], eOpts: { kutBonus: 0, destan: 20 },
-    deste: cogalt({ yeralti: 1, kamin_laneti: 1, oc_atesi: 1, kara_buyu: 2, kam_davulu: 2, ayna: 1, kurt_kapani: 1, sifali_ot: 2, kimiz: 2, tamga: 1, kasirga: 1, demir_kalkan: 2, ok_yagmuru: 2, od_yagmuru: 1 }),
-    odul: { akce: 150, canavar: 'erlik' },
+    ai: 'zor', takim: ['erlik', 'albasti', 'yelbegen'], eOpts: { kutBonus: 0, destan: 50, niyet: 'erlik' },
+    deste: cogalt({ yeralti: 1, kamin_laneti: 1, oc_atesi: 1, kara_buyu: 3, kam_davulu: 2, engerek: 1, kurt_kapani: 1, sifali_ot: 2, kimiz: 3, tamga: 1, kasirga: 1, demir_kalkan: 2, ok_yagmuru: 2, od_yagmuru: 2, koz_avucu: 1, takas: 1, cevik_at: 2, kut_bereketi: 2, kalganci_cak: 1 }),
+    odul: { akce: 150, kart: 'kalganci_cak', canavar: 'erlik' },
     giris: [
       'Demek elçilerimi tek tek yendin...',
       'Ülgen\'in gökleri seni koruyamaz burada. Yeraltında hüküm benimdir!',

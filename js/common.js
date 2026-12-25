@@ -27,12 +27,14 @@ export const turAd = (c) => (c.tur === 'tuzak' ? `Tuzak · ${TETIK[c.fx.trigger 
 const parlar = (n) => (n === 'epik' || n === 'efsanevi' ? '<i class="c-folyo"></i>' : '');
 
 // cost: düellodaki gerçek bedel (element uyumu indirimi varsa yeşil gösterilir)
+// Uzun adlar kesilmesin: harf boyu ada göre küçülür (birim cqw)
+const adBoy = (ad, mini) => (mini ? Math.min(14, 158 / Math.max(...ad.split(' ').map((k) => k.length))) : Math.min(7.4, 128 / ad.length)).toFixed(1);
 export function cardHtml(id, cls = '', cost = null) {
   const c = CARDS[id], uyum = cost != null && cost < c.c, mini = /\bmini\b/.test(cls);
   return `<div class="card r-${c.nadirlik} el-${c.el} t-${c.tur} ${cls}">
     <div class="c-art"><span class="c-rune">${c.rune}</span>${kartResmi(id)}</div>${mini ? '' : parlar(c.nadirlik)}
-    ${mini ? '' : `<div class="c-alt"><div class="c-type"><span>${turAd(c)}</span><span>${NADIRLIK[c.nadirlik].ad}</span></div><div class="c-text">${esc(c.text)}</div></div>`}
-    <i class="c-cer"></i><div class="c-name"><span>${esc(c.ad)}</span></div>
+    ${mini ? '' : `<div class="c-alt"><div class="c-type"><span>${turAd(c)}</span><span>${NADIRLIK[c.nadirlik].ad}</span></div><div class="c-text ${c.text.length > 92 ? 'uzun' : ''}">${esc(c.text)}</div></div>`}
+    <i class="c-cer"></i><div class="c-name" style="font-size:${adBoy(c.ad, mini)}cqw"><span>${esc(c.ad)}</span></div>
     <span class="c-cost ${uyum ? 'uyum' : ''}">${uyum ? cost : c.c}</span>${uyum && !mini ? '<span class="c-uyum">Uyum indirimi</span>' : ''}
   </div>`;
 }

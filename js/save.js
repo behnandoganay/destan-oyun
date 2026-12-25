@@ -1,22 +1,24 @@
 // Oyuncu profili: koleksiyon, deste, akçe, istatistik.
 // Önce telefondaki yerel kayıt yüklenir; sayfa kişiye özel veritabanına bağlanabilirse
 // kayıt oraya da yazılır (başka cihazdan girince de durur). Daha yeni olan kazanır.
-import { MONSTERS, CARDS, BASLANGIC, BASLANGIC_DESTE, EKONOMI, RAKIPLER } from './data.js';
+import { MONSTERS, CARDS, BASLANGIC, BASLANGIC_DESTE, EKONOMI, RAKIPLER, TEPKIME } from './data.js';
 
 const ILK_CANAVARLAR = Object.keys(MONSTERS).filter((id) => !MONSTERS[id].kilit);
 
+const SURUM = 8; // kart kuralları değişince artar; eski kayıtlar `gecir` ile bir kez uyarlanır
 const KEY = 'destan.profil.v1';
 const S = { prof: null, db: null, uid: null, bulut: false, timer: null, yaziliyor: false, bekleyen: false };
 
 export function yeniProfil() {
   return {
-    v: 1, t: 0, akce: EKONOMI.baslangicAkce, bedava: EKONOMI.hosgeldinPaket,
+    v: 1, surum: SURUM, t: 0, akce: EKONOMI.baslangicAkce, bedava: EKONOMI.hosgeldinPaket,
     kol: { ...BASLANGIC },
     deste: { takim: ['gokboru', 'tepegoz', 'sahmeran'], kartlar: { ...BASLANGIC_DESTE } },
     ist: { zafer: 0, yenilgi: 0, paket: 0 },
     yeni: [], // paketten yeni gelen, henüz destede bakılmamış kartlar
     canavarlar: [...ILK_CANAVARLAR], // sahip olunan canavarlar (yolculukta yenileri açılır)
     harita: { yenilen: [] }, // yenilen rakiplerin kimlikleri
+    defter: {}, // keşfedilen element tepkimeleri: { tepkime: kaç kez görüldü }
   };
 }
 
@@ -29,8 +31,23 @@ function gecerli(p) {
   q.yeni = (q.yeni || []).filter((id) => CARDS[id]);
   q.ist = { zafer: 0, yenilgi: 0, paket: 0, ...q.ist };
   q.canavarlar = [...new Set([...ILK_CANAVARLAR, ...(q.canavarlar || [])])].filter((id) => MONSTERS[id]);
+  q.defter = Object.fromEntries(Object.entries(q.defter || {}).filter(([k, n]) => TEPKIME[k] && n > 0));
   q.harita = { yenilen: (q.harita?.yenilen || []).filter((id) => RAKIPLER.some((r) => r.id === id)) };
+  if (!(q.surum >= SURUM)) gecir(q);
   return q;
+}
+// 0.8: desteler 20 karttan 30'a çıktı. Yeni başlangıç koleksiyonunun eksikleri ve kazanılmış ödül kartları hediye edilir,
+// deste 30'a tamamlanır, yeni kartları tanımak için birkaç paket verilir.
+function gecir(q) {
+  const ver = (id, n) => { if ((q.kol[id] || 0) >= n) return; if (!q.kol[id] && !q.yeni.includes(id)) q.yeni.push(id); q.kol[id] = n; };
+  for (const [id, n] of Object.entries(BASLANGIC)) ver(id, n);
+  for (const R of RAKIPLER) if (R.odul.kart && q.harita.yenilen.includes(R.id)) ver(R.odul.kart, 1);
+  q.bedava = (q.bedava || 0) + EKONOMI.guncellemePaket;
+  q.surum = SURUM;
+  // Önce hazır destenin kartlarıyla, yetmezse koleksiyonun ucuz kartlarıyla tamamla
+  const d = q.deste.kartlar; let n = desteSayisi(q);
+  for (let tur = 1; tur <= 3 && n < EKONOMI.desteBoyu; tur++) for (const [id, k] of Object.entries(BASLANGIC_DESTE)) if (n < EKONOMI.desteBoyu && tur <= k && (d[id] || 0) < tur) { d[id] = (d[id] || 0) + 1; n++; }
+  otomatikDoldur(q, false);
 }
 
 const timeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
@@ -85,6 +102,16 @@ export function kaydet() {
   try { localStorage.setItem(KEY, JSON.stringify(S.prof)); } catch {}
   clearTimeout(S.timer);
   S.timer = setTimeout(yazBulut, 600);
+}
+
+// ---------- tepkime defteri ----------
+export const biliyor = (kind) => !!S.prof?.defter?.[kind];
+// Görülen tepkimeyi deftere işler; ilk kez görüldüyse true döner
+export function defterYaz(kind) {
+  const d = (S.prof.defter ||= {}), ilk = !d[kind];
+  d[kind] = (d[kind] || 0) + 1;
+  if (ilk) kaydet(); // sayaçlar düello sonundaki kayıtla birlikte yazılır
+  return ilk;
 }
 
 // ---------- deste kuralları ----------
@@ -146,7 +173,7 @@ export function paketAc(p) {
 }
 
 // Desteyi koleksiyondan otomatik doldurur (eksik varsa ucuz ve yaygın kartlardan başlar).
-export function otomatikDoldur(p) {
+export function otomatikDoldur(p, yaz = true) {
   const d = p.deste.kartlar;
   for (const id of Object.keys(d)) { d[id] = Math.min(d[id], p.kol[id] || 0, kopyaSiniri(id)); if (!d[id]) delete d[id]; }
   let n = desteSayisi(p);
@@ -161,7 +188,7 @@ export function otomatikDoldur(p) {
     if (--d[id] <= 0) delete d[id];
     n--;
   }
-  kaydet();
+  if (yaz) kaydet();
 }
 
 // ---------- yolculuk ----------

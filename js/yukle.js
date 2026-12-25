@@ -34,6 +34,12 @@ const SOZ = [
   'Alan kartı iki tarafı da etkiler. Rakibin elementini unutma.',
   'Canavarını değiştirmek turunu bitirir ama onu kurtarabilir.',
   'Erlik Han yarı canına inince yeraltının kapıları açılır.',
+  'İşine yaramayan kartı göğe ada: her tur bir kez 1 kut kazandırır.',
+  'Yanan, zehirlenen, sersemleyen rakibe farklı elementlerle vur. Bakalım ne olacak?',
+  'Elin boşsa sıran gelince bir yerine iki kart çekersin.',
+  'Ağır kartlar bir turun olağan kutunu aşar. Kut Bereketi ve kart adamayla birikim yap.',
+  'Defterindeki bilmeceler, henüz keşfetmediğin tepkimeleri anlatır.',
+  'Erlik Han büyük hamlesine hazırlanırken sersemletirsen hazırlığı bozulur.',
 ];
 // Uzun süren yüklemede ilerleme perdesini gösterir; kısa sürerse hiç görünmez
 export async function yukleGoster(isler, ad = '', { hemen = false } = {}) {
@@ -71,6 +77,7 @@ export async function duelloYukle(R, takim, deste = []) {
   // geri kalanlar düello sürerken iner
   setTimeout(() => {
     kartlar.forEach((id) => resimYukle(`gorsel/kart/${id}.webp`));
+    if (S.var && kartlar.includes('kalganci_cak')) ['kaya', 'gunes'].forEach(levhaHazirla);
     if (S.var) ids.forEach((id) => MONSTERS[id] && doku(`gorsel/canavar/${id}_p.webp`));
   }, 900 * k());
 }

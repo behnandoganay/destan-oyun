@@ -1,5 +1,5 @@
 // Düello dışı ekranlar: ana menü, yolculuk haritası, deste kurma, takım seçimi, kart paketleri, ödüller.
-import { MONSTERS, CARDS, NADIRLIK, EKONOMI, zaferAkcesi, ELEMENTS, RAKIPLER, cogalt } from './data.js';
+import { MONSTERS, CARDS, NADIRLIK, EKONOMI, zaferAkcesi, ELEMENTS, RAKIPLER, TEPKIME, cogalt } from './data.js';
 import { $, esc, show, modal, closeModal, closeOn, toast, cardHtml, monCardHtml, cardModal, elChip, wait } from './common.js';
 import { canavarResmi, rakipResmi, simge } from './art.js';
 import { RAKIP_ARENA } from './arena.js';
@@ -10,6 +10,20 @@ import { muzik, ses } from './ses.js';
 import { paketPatla, kartAc } from './sinema.js';
 import { resimYukle } from './yukle.js';
 const ZAFER_ARALIK = `${zaferAkcesi(RAKIPLER[0])}–${zaferAkcesi(RAKIPLER[RAKIPLER.length - 1])}`;
+
+// ---------- tepkime defteri ----------
+const DURUM = { burn: ['Yanık', 'od'], poison: ['Zehir', 'zehir'], stun: ['Sersem', 'yildiz'] };
+export function tepkimeHtml(kind) {
+  const t = TEPKIME[kind], [ad, ik] = DURUM[t.durum], n = profil().defter[kind];
+  if (!n) return `<div class="tk-satir gizli"><div class="tk-es"><span class="chip">?</span><i>+</i><span class="chip">?</span></div><b>???</b><p>“${esc(t.ipucu)}”</p></div>`;
+  return `<div class="tk-satir t-${kind}"><div class="tk-es">${elChip(t.el)}<i>+</i><span class="chip s-${t.durum}">${simge(ik)}${ad}</span></div><b>${esc(t.ad)}</b><p>${esc(t.text)}</p></div>`;
+}
+export function defterHtml() {
+  const L = Object.keys(TEPKIME), n = L.filter((x) => profil().defter[x]).length;
+  return `<h3>Tepkime defteri <small class="tk-say">${n} / ${L.length}</small></h3>
+    <p class="lore">${n === L.length ? 'Bütün tepkimeleri keşfettin. Şimdi onları birbirine bağlama zamanı.' : 'Bir canavarın üstündeki durum, doğru elementle buluşunca tepkimeye girer. Keşfetmediklerin bilmece olarak yazılı.'}</p>
+    <div class="tk-liste">${L.map(tepkimeHtml).join('')}</div>`;
+}
 
 let ctx = { startDuel: null };
 const M = { filtre: 'hepsi', picks: [], aciliyor: false };
@@ -26,7 +40,19 @@ export function menu() {
   $('bStart').innerHTML = `Yolculuk <small>${yenilen}/${RAKIPLER.length}${sira ? ` · sıradaki: ${esc(sira.ad)}` : ' · destan tamamlandı'}</small>`;
   $('bPack').innerHTML = `Paketler <small>${p.bedava ? `${p.bedava} bedava` : p.akce >= EKONOMI.paketFiyat ? 'Akçen yetiyor' : `${EKONOMI.paketFiyat} akçe`}</small>`;
   $('bDeck').innerHTML = `Destem <small>${p.yeni.length ? `${p.yeni.length} yeni kart` : `${desteSayisi(p)}/${EKONOMI.desteBoyu} kart`}</small>`;
-  muzik('menu'); show('title');
+  muzik('menu'); show('title'); yenilikler(p);
+}
+// Oyunu daha önce oynamış olana yeni sürümün getirdikleri bir kez anlatılır
+const NOT = 'destan.not', NOT_SURUM = '8';
+function yenilikler(p) {
+  try { if (localStorage.getItem(NOT) === NOT_SURUM) return; localStorage.setItem(NOT, NOT_SURUM); } catch { return; }
+  if (!(p.ist.zafer + p.ist.yenilgi)) return;
+  modal(`<h3>0.8'de neler değişti?</h3><ul class="help">
+    <li><b>Desteler ${EKONOMI.desteBoyu} kart oldu.</b> Aynı karttan en çok ${EKONOMI.kopya.yaygin} tane, Efsanevilerden ${EKONOMI.kopya.efsanevi} tane koyabilirsin. Desteni senin için tamamladık; "Destem"den değiştirebilirsin.</li>
+    <li><b>Elin boşsa</b> sıran gelince iki kart çekersin.</li>
+    <li><b>Kut Bereketi</b> sersemlemiş canavarını da uyandırır.</li>
+    <li><b>6 yeni kart</b> var. Üçü 5, 7 ve 8 kutluk ağır kart: kut biriktirmeye değer.</li></ul>
+    <div class="row"><button class="btn main" data-x="close">Tamam</button></div>`).onclick = (ev) => { if (ev.target.closest('[data-x]')) closeModal(); };
 }
 
 export function duelloyaGit(R) {
@@ -43,7 +69,7 @@ export function harita() {
   const p = profil();
   $('hList').innerHTML = RAKIPLER.map((R, i) => {
     const acik = acikMi(p, i), yenik = yenildiMi(p, i), st = yenik ? 'done' : acik ? 'open' : 'locked';
-    const odul = R.odul.canavar ? `Ödül: ${MONSTERS[R.odul.canavar].ad}` : R.odul.kart ? `Ödül: ${CARDS[R.odul.kart].ad}` : '';
+    const o = [R.odul.canavar && MONSTERS[R.odul.canavar].ad, R.odul.kart && CARDS[R.odul.kart].ad].filter(Boolean), odul = o.length ? `Ödül: ${o.join(' ve ')}` : '';
     return `<div class="hband ${i % 2 ? 'ters' : ''} ${R.boss ? 'boss' : ''} st-${st}" style="background-image:url(${manzara(R)})">
       <button class="node" data-i="${i}" ${acik ? '' : 'aria-disabled="true"'}>${bust(R)}
         <span class="ninfo"><span class="hbolge">${esc(R.bolge)}</span><b>${acik ? esc(R.ad) : 'Bilinmeyen rakip'}</b><small>${acik ? esc(R.unvan) : 'Önceki rakibi yen'}</small>
@@ -61,7 +87,7 @@ function rakipModal(i) {
   const odul = yenildiMi(p, i) ? `Tekrar düello: zafer ${zaferAkcesi(R)}, yenilgi ${EKONOMI.yenilgi} akçe.`
     : `İlk zafer: ${R.odul.akce} akçe${R.odul.kart ? ` + ${CARDS[R.odul.kart].ad} kartı` : ''}${R.odul.canavar ? ` + yeni canavar: ${MONSTERS[R.odul.canavar].ad}` : ''}.`;
   const zor = { kolay: 'Kolay', orta: 'Orta', zor: 'Zor' }[R.ai];
-  const ekstra = [R.eOpts?.destan ? `destan göstergesi %${R.eOpts.destan} dolu başlar` : '', R.eOpts?.kutBonus ? `her tur +${R.eOpts.kutBonus} kut` : '', R.faz2 ? 'yarı canda ikinci aşamaya geçer' : ''].filter(Boolean);
+  const ekstra = [R.eOpts?.destan ? `destan göstergesi %${R.eOpts.destan} dolu başlar` : '', R.eOpts?.kutBonus ? `her tur +${R.eOpts.kutBonus} kut` : '', R.faz2 ? 'yarı canda ikinci aşamaya geçer' : '', R.eOpts?.niyet ? 'büyük hamlesini bir tur önceden belli eder; durdurabilirsin' : ''].filter(Boolean);
   ses('sec');
   modal(`<div class="rk-head ${R.boss ? 'boss' : ''}" style="background-image:url(${manzara(R)})">${bust(R)}<div><h3>${esc(R.ad)}</h3><p>${esc(R.unvan)}</p><p>${esc(R.bolge)}</p>
       ${yildizlar(R.yildiz)} <small>${zor}</small></div></div>

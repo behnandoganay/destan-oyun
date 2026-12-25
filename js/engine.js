@@ -1,12 +1,15 @@
 // Düello kuralları. Arayüzden bağımsız, saf mantık: durum (state) düz bir JSON
 // nesnesidir; her eylem durumu değiştirir ve arayüzün oynatacağı olayları (events) döndürür.
-import { MONSTERS, CARDS, UYUM_INDIRIM, elementCarpani, iyelik } from './data.js';
+import { MONSTERS, CARDS, TEPKIME, UYUM_INDIRIM, elementCarpani, iyelik } from './data.js';
 
 export const MAX_KUT = 6;
 export const MAX_SLOT = 3;
 export const MAX_EL = 8;
 export const DESTAN = 100; // destan göstergesi dolum değeri
 const YANIK = 8, ZEHIR = 10, KAPAN = 15;
+// Boss niyeti: büyük hamle bir tur önceden duyurulur. `esik` kadar hasar ya da sersemletme onu bozar.
+// guc: duyurulan hamlenin çarpanı, kalan: bozulunca göstergede kalan, dolum: duyuran canavarın göstergesine her tur eklenen.
+export const NIYET = { esik: 60, guc: 1.6, kalan: 50, dolum: 14 };
 
 export const opp = (side) => (side === 'p' ? 'e' : 'p');
 export const active = (P) => P.mons[P.act];
@@ -28,15 +31,16 @@ function shuffle(s, arr) {
   return arr;
 }
 
-function mkPlayer(side, name, team, deck, { kutBonus = 0, destan = 0 } = {}) {
+function mkPlayer(side, name, team, deck, { kutBonus = 0, destan = 0, niyet = null } = {}) {
   return {
-    side, name, kutBonus,
-    mons: team.map((id) => ({ id, hp: MONSTERS[id].hp, st: { burn: 0, poison: 0, stun: 0 }, mods: [], destan })),
+    side, name, kutBonus, niyetli: niyet, adadi: false,
+    mons: team.map((id) => ({ id, hp: MONSTERS[id].hp, st: { burn: 0, poison: 0, stun: 0, sarsik: 0, buhar: 0 }, mods: [], destan })),
     act: 0, deck: [...deck], hand: [], slots: [], kut: 0, turns: 0, noAttack: false, lastSwitch: -9,
   };
 }
 
-// eOpts: rakibin (boss) avantajları { kutBonus: her tur fazladan kut, destan: başlangıç göstergesi }
+// eOpts: rakibin (boss) avantajları { kutBonus: her tur fazladan kut, destan: başlangıç göstergesi,
+// niyet: destan hamlesini bir tur önceden duyuran canavarın kimliği }
 export function newDuel({ pName = 'Sen', eName = 'Rakip', pTeam, eTeam, pDeck, eDeck, seed = Date.now(), eOpts = {} }) {
   const s = {
     seed: seed | 0 || 1, side: 'p', phase: 'main', winner: null, field: null,
@@ -137,10 +141,18 @@ export function calcDamage(s, atkSide, power, el, { fixed = false, roll = true }
   return { dmg: Math.max(1, dmg), eff, crit, notes };
 }
 
+// Ergenekon'dan yeni çıkan canavar, sahibinin sonraki turuna kadar hasar da kötü durum da almaz
+function korundu(s, side, idx, ev) {
+  ev.push({ t: 'koru', side, idx });
+  log(ev, `${monName(s.players[side].mons[idx])} demir dağın korumasında: hasar almadı.`);
+  return 0;
+}
+
 // Yedekteki bir canavara doğrudan hasar (Erlik'in Hükmü gibi)
 function benchDamage(s, side, idx, amount, ev) {
   const m = s.players[side].mons[idx];
   if (!alive(m)) return;
+  if (m.koruma) return korundu(s, side, idx, ev);
   const real = Math.min(m.hp, amount);
   m.hp -= real;
   ev.push({ t: 'dmg', side, idx, amount: real, hp: m.hp, bench: true });
@@ -150,10 +162,16 @@ function benchDamage(s, side, idx, amount, ev) {
 function damage(s, side, amount, ev, extra = {}) {
   const P = s.players[side], m = active(P);
   if (!alive(m)) return 0;
+  if (m.koruma) return korundu(s, side, P.act, ev);
   const real = Math.min(m.hp, amount);
   m.hp -= real;
   ev.push({ t: 'dmg', side, idx: P.act, amount: real, hp: m.hp, ...extra });
   if (m.hp > 0 && extra.dot !== 'fatigue' && !extra.bench) addGauge(s, side, real * 0.35, ev);
+  if (m.niyet) {
+    m.niyet.hasar += real;
+    if (m.hp <= 0) m.niyet = null;
+    else if (m.niyet.hasar >= NIYET.esik) niyetBoz(s, side, ev, 'hasar');
+  }
   if (m.hp <= 0) {
     ev.push({ t: 'faint', side, idx: P.act });
     log(ev, `${monName(m)} yere serildi!`);
@@ -167,6 +185,50 @@ function damage(s, side, amount, ev, extra = {}) {
     }
   }
   return real;
+}
+
+// Duyurulmuş büyük hamleyi bozar: gösterge de geri düşer
+function niyetBoz(s, side, ev, neden) {
+  const P = s.players[side], m = active(P);
+  if (!m.niyet) return;
+  m.niyet = null;
+  m.destan = Math.min(m.destan, NIYET.kalan);
+  ev.push({ t: 'niyetBoz', side, idx: P.act, neden });
+  ev.push({ t: 'gauge', side, idx: P.act, val: m.destan, full: false });
+  log(ev, `${monName(m)} büyük hamlesini yapamadı!`);
+}
+
+// --- element tepkimeleri ---
+// `el` elementli bir vuruş `foe` canavarında hangi tepkimeyi doğurur? (yoksa null)
+export const sersem = (m) => !!(m.st.stun || m.st.sarsik);
+export function tepkimeBul(foe, el) {
+  for (const [k, t] of Object.entries(TEPKIME)) if (t.el === el && (t.durum === 'stun' ? sersem(foe) : foe.st[t.durum] > 0)) return k;
+  return null;
+}
+// Tepkimenin bu andaki büyüklüğü. vurulan: tepkimeyi doğuran vuruşun hasarı
+export function tepkimeGucu(s, side, kind, vurulan = 0) {
+  const t = TEPKIME[kind], P = s.players[side], st = active(s.players[opp(side)]).st;
+  const kat = auras(P, 'tepkime').reduce((a, v) => a * v, 1);
+  if (kind === 'buhar') return Math.min(0.9, t.sans * kat);
+  const temel = kind === 'ezilme' ? vurulan : t.durum === 'burn' ? st.burn * YANIK : st.poison * (ZEHIR + sum(benchFx(P, 'poisonBonus')));
+  return Math.max(1, Math.round(temel * t.oran * kat));
+}
+// side: vuran taraf. Durum her zaman tükenir; rakip bu vuruşla yere serildiyse yalnız Arınma ve Kara Alev işler.
+function tepkimeUygula(s, side, kind, vurulan, ev) {
+  if (!kind || s.phase === 'over') return;
+  const F = opp(side), P = s.players[side], D = s.players[F], m = active(P), foe = active(D);
+  const ayakta = alive(foe);
+  if (!ayakta && !(kind === 'arinma' && alive(m)) && !(kind === 'karaalev' && D.mons.some(alive))) return;
+  const guc = tepkimeGucu(s, side, kind, vurulan), t = TEPKIME[kind];
+  if (t.durum === 'stun') foe.st.stun = foe.st.sarsik = 0; else foe.st[t.durum] = 0;
+  ev.push({ t: 'tepkime', side, kind });
+  log(ev, `Tepkime: ${t.ad}!`);
+  if (kind === 'buhar') { foe.st.buhar = Math.round(guc * 100); ev.push({ t: 'status', side: F, idx: D.act, kind: 'buhar' }); log(ev, `${monName(foe)} buharın içinde kaldı.`); }
+  else if (kind === 'arinma') heal(s, side, guc, ev);
+  else if (kind === 'karaalev') {
+    D.mons.forEach((x, i) => { if (i !== D.act) benchDamage(s, F, i, guc, ev); });
+    if (ayakta) damage(s, F, guc, ev, { tep: kind });
+  } else damage(s, F, guc, ev, { tep: kind });
 }
 
 // Sahibinin kapalı tuzaklarından tetikleyiciye uyan ilkini açar (Kaf Dağı'nda tuzak açılmaz).
@@ -192,7 +254,7 @@ function heal(s, side, amount, ev, idx = s.players[side].act) {
 }
 function addMod(s, side, mod, ev) {
   const P = s.players[side], m = active(P);
-  if (!alive(m)) return;
+  if (!alive(m) || (m.koruma && mod.mult < 1)) return;
   m.mods = m.mods.filter((x) => !(x.stat === mod.stat && (x.mult > 1) === (mod.mult > 1)));
   // Kendi turunda verilen güçlendirme, o turun sonunda bir eksilmesin diye +1 ile başlar.
   m.mods.push({ ...mod, turns: mod.turns + (side === s.side ? 1 : 0) });
@@ -202,23 +264,27 @@ function addMod(s, side, mod, ev) {
 }
 function addStatus(s, side, kind, turns, ev) {
   const P = s.players[side], m = active(P);
-  if (!alive(m)) return;
+  if (!alive(m) || m.koruma) return;
   m.st[kind] = Math.max(m.st[kind], turns);
   ev.push({ t: 'status', side, idx: P.act, kind });
   const ad = { burn: 'yanıyor', poison: 'zehirlendi', stun: 'sersemledi' }[kind];
   log(ev, `${monName(m)} ${ad}!`);
+  if (kind === 'stun') niyetBoz(s, side, ev, 'sersem');
 }
-function cleanse(m) { m.st.burn = 0; m.st.poison = 0; m.st.stun = 0; m.mods = m.mods.filter((x) => x.mult > 1); }
+function cleanse(m) { m.st.burn = m.st.poison = m.st.stun = m.st.sarsik = m.st.buhar = 0; m.mods = m.mods.filter((x) => x.mult > 1); }
 
 // --- tur akışı ---
 function startTurn(s, side, ev) {
   s.side = side;
   const P = s.players[side];
   P.turns++;
+  P.adadi = false;
   if (side === 'p') s.round++;
   P.kut = Math.min(P.turns + 1, MAX_KUT) + (P.kutBonus || 0) + auras(P, 'kutBonus').reduce((a, v) => a + v, 0);
   ev.push({ t: 'turn', side, n: P.turns });
+  const bos = !P.hand.length;
   drawCard(s, side, ev);
+  if (bos && P.deck.length) { log(ev, `${P.name === 'Sen' ? 'Elin' : `${iyelik(P.name)} eli`} boştu: fazladan bir kart çekildi.`); drawCard(s, side, ev); }
   const m = active(P);
   const O = s.players[opp(side)];
   for (const r of auras(P, 'regen')) heal(s, side, r, ev);
@@ -227,6 +293,7 @@ function startTurn(s, side, ev) {
   if (f?.tickDmg && alive(m) && MONSTERS[m.id].el !== f.safe) { log(ev, `${CARDS[s.field.id].ad}: ${monName(m)} yanıyor...`); damage(s, side, f.tickDmg, ev, { dot: 'alan' }); }
   for (const b of benchFx(P, 'regen')) { log(ev, `${monName(b.m)}: ${MONSTERS[b.m.id].yedek.ad}.`); heal(s, side, b.v, ev); }
   for (const b of benchFx(P, 'gaugeRegen')) addGauge(s, side, b.v, ev);
+  if (niyetliMi(s, side)) addGauge(s, side, NIYET.dolum, ev);
   if (alive(m) && m.st.burn > 0) { m.st.burn--; log(ev, `${monName(m)} yanıyor.`); damage(s, side, YANIK, ev, { dot: 'burn' }); }
   if (alive(m) && m.st.poison > 0) { m.st.poison--; log(ev, `${monName(m)} zehirden kıvranıyor.`); damage(s, side, ZEHIR + sum(benchFx(O, 'poisonBonus')), ev, { dot: 'poison' }); }
   for (const b of benchFx(O, 'foeDot')) {
@@ -234,8 +301,10 @@ function startTurn(s, side, ev) {
     log(ev, `${monName(b.m)} yedekten kâbus fısıldıyor...`);
     damage(s, side, b.v, ev, { dot: 'kabus' });
   }
+  for (const x of P.mons) if (x.koruma) x.koruma = false;
   P.noAttack = alive(m) && m.st.stun > 0;
-  if (P.noAttack) { m.st.stun = 0; log(ev, `${monName(m)} sersem, bu tur saldıramaz.`); }
+  // Tur kaybedildi; canavar rakibin turu boyunca hâlâ sersem sayılır (Ezilme için)
+  if (P.noAttack) { m.st.stun = 0; m.st.sarsik = 1; log(ev, `${monName(m)} sersem, bu tur saldıramaz.`); }
   settle(s, ev, false);
 }
 
@@ -244,7 +313,9 @@ function endTurn(s, ev) {
   for (const m of P.mons) {
     m.mods.forEach((x) => x.turns--);
     m.mods = m.mods.filter((x) => x.turns > 0);
+    m.st.buhar = 0;
   }
+  for (const m of s.players[opp(s.side)].mons) m.st.sarsik = 0;
   P.noAttack = false;
   startTurn(s, opp(s.side), ev);
 }
@@ -277,11 +348,15 @@ export function needsReplace(s, side, hi) {
   const P = s.players[side], c = CARDS[P.hand[hi]];
   return !!c && (c.tur === 'tuzak' || c.tur === 'surekli') && P.slots.length >= MAX_SLOT;
 }
+// Diriltme kartının geri getirebileceği yedekler (sıra numaraları)
+export const dirilebilir = (s, side) => s.players[side].mons.map((m, i) => (alive(m) ? -1 : i)).filter((i) => i >= 0);
 // Yok etme kartının hedef alabileceği rakip kartı var mı?
 export const needsTarget = (s, side, hi) => !!CARDS[s.players[side].hand[hi]]?.fx.destroy;
 
 // opt.replace: dolu alanda yerine konacak kendi kartın sırası
 // opt.target: yok etme kartında hedef rakip kartın sırası
+// opt.dirilt: diriltme kartında geri gelecek canavarın sırası
+// opt.ver: Takas'ta elinden vereceğin kartın sırası; opt.al: rakibin kapalı üç kartından hangisi (0-2)
 export function canPlay(s, side, hi, opt = {}) {
   const P = s.players[side], D = s.players[opp(side)];
   if (s.phase !== 'main' || s.side !== side) return 'Sıra sende değil.';
@@ -297,14 +372,30 @@ export function canPlay(s, side, hi, opt = {}) {
     if (!D.slots.length) return 'Rakibin alanında kart yok.';
     if (opt.target != null && !(opt.target >= 0 && opt.target < D.slots.length)) return 'Geçersiz hedef.';
   }
+  if (c.fx.takas) {
+    if (P.hand.length < 2) return 'Verecek başka kartın yok.';
+    if (!D.hand.length) return 'Rakibin elinde kart yok.';
+    if (opt.ver != null && (opt.ver === hi || !P.hand[opt.ver])) return 'Vereceğin kartı seç.';
+  }
+  if (c.fx.dirilt) {
+    const L = dirilebilir(s, side);
+    if (!L.length) return 'Yere serilmiş canavarın yok.';
+    if (opt.dirilt != null && !L.includes(opt.dirilt)) return 'Geçersiz hedef.';
+  }
+  if (c.fx.gonder && !kotuVar(active(P))) return 'Canavarında rakibe geçecek kötü bir durum yok.';
   return null;
 }
+
+// Ters Yel'in taşıyabileceği bir şey var mı? (sersemlik taşınmaz)
+export const kotuVar = (m) => !!(m.st.burn || m.st.poison || m.mods.some((x) => x.mult < 1));
 
 export function playCard(s, side, hi, opt = {}) {
   const err = canPlay(s, side, hi, opt);
   if (err) return { error: err };
   const P = s.players[side], F = opp(side), D = s.players[F];
   const cost = cardCost(s, side, P.hand[hi]);
+  let ver = opt.ver ?? (hi === 0 ? 1 : 0);
+  if (ver > hi) ver--; // oynanan kart elden çıkınca sıra kayar
   const id = P.hand.splice(hi, 1)[0], c = CARDS[id], fx = c.fx;
   P.kut -= cost;
   const ev = [];
@@ -341,8 +432,21 @@ export function playCard(s, side, hi, opt = {}) {
   } else {
     ev.push({ t: 'card', side, id });
     if (fx.dmg) {
-      const r = calcDamage(s, side, fx.dmg, c.el, { fixed: true });
-      damage(s, F, r.dmg, ev, { eff: r.eff, notes: r.notes });
+      const r = calcDamage(s, side, fx.dmg, c.el, { fixed: true }), tep = tepkimeBul(active(D), c.el);
+      const dealt = damage(s, F, r.dmg, ev, { eff: r.eff, notes: r.notes });
+      tepkimeUygula(s, side, tep, dealt, ev);
+    }
+    if (fx.benchDmg) D.mons.forEach((x, i) => i !== D.act && benchDamage(s, F, i, fx.benchDmg, ev));
+    if (fx.yikim) yikim(s, ev);
+    if (fx.dirilt) dirilt(s, side, opt.dirilt ?? dirilebilir(s, side)[0], ev);
+    if (fx.gonder) ruzgarlaGonder(s, side, ev);
+    if (fx.takas) {
+      // Rakibin elinden rastgele en çok üç kart kapalı gösterilir; oyuncu birini seçer
+      const aday = shuffle(s, D.hand.map((_, i) => i)).slice(0, 3), ai = aday[Math.min(aday.length - 1, Math.max(0, opt.al ?? 0))];
+      const verilen = P.hand[ver], alinan = D.hand[ai];
+      P.hand[ver] = alinan; D.hand[ai] = verilen;
+      ev.push({ t: 'takas', side, ver: verilen, al: alinan, adet: aday.length, sira: Math.min(aday.length - 1, Math.max(0, opt.al ?? 0)) });
+      log(ev, side === 'p' ? `${CARDS[verilen].ad} verdin, ${CARDS[alinan].ad} aldın!` : `${P.name} senden ${CARDS[alinan].ad} aldı, ${CARDS[verilen].ad} verdi!`);
     }
     if (fx.gaugeDrain) {
       const fm = active(D);
@@ -350,17 +454,85 @@ export function playCard(s, side, hi, opt = {}) {
         fm.destan = Math.max(0, fm.destan - fx.gaugeDrain);
         ev.push({ t: 'gauge', side: F, idx: D.act, val: fm.destan, full: false });
         log(ev, `${monName(fm)} için destan göstergesi azaldı (%${fm.destan}).`);
+        if (fm.destan < DESTAN) niyetBoz(s, F, ev, 'gosterge');
       }
     }
     if (fx.poison) addStatus(s, F, 'poison', fx.poison, ev);
+    if (fx.burn) addStatus(s, F, 'burn', fx.burn, ev);
     if (fx.stun && alive(active(s.players[F])) && rand(s) < fx.stun) addStatus(s, F, 'stun', 1, ev);
     if (fx.heal) heal(s, side, fx.heal, ev);
+    if (fx.teamHeal) P.mons.forEach((x, i) => heal(s, side, fx.teamHeal, ev, i));
+    if (fx.gaugeGain) addGauge(s, side, fx.gaugeGain, ev);
     if (fx.cleanse) { cleanse(active(P)); log(ev, `${monName(active(P))} arındı.`); }
     if (fx.self) addMod(s, side, fx.self, ev);
     if (fx.kut) { P.kut += fx.kut; ev.push({ t: 'kut', side }); log(ev, `${fx.kut} kut kazanıldı.`); }
+    if (fx.uyandir && (P.noAttack || sersem(active(P)))) {
+      const m = active(P); P.noAttack = false; m.st.stun = m.st.sarsik = 0;
+      ev.push({ t: 'uyan', side, idx: P.act }); log(ev, `${monName(m)} kendine geldi, bu tur saldırabilir!`);
+    }
     if (fx.draw) for (let i = 0; i < fx.draw; i++) drawCard(s, side, ev);
   }
   settle(s, ev, false);
+  return { events: ev };
+}
+
+// Kalgançı Çak: iki tarafın dizili kartları ve savaş alanı yok olur
+function yikim(s, ev) {
+  let n = 0;
+  for (const side of ['e', 'p']) for (const P = s.players[side]; P.slots.length; n++) ev.push({ t: 'destroy', side, idx: 0, id: P.slots.shift().id, yikim: true });
+  if (s.field) { s.field = null; n++; ev.push({ t: 'field', id: null }); }
+  if (n) log(ev, 'Alanda ne varsa yok oldu!');
+}
+// Ergenekon'dan Çıkış: yere serilmiş canavar 1 canla sahaya döner, sahadaki yedeğe geçer
+function dirilt(s, side, idx, ev) {
+  const P = s.players[side], out = active(P), m = P.mons[idx];
+  if (alive(out)) { ev.push({ t: 'recall', side, idx: P.act, id: out.id }); out.mods = []; out.niyet = null; }
+  Object.assign(m, { hp: 1, st: { burn: 0, poison: 0, stun: 0, sarsik: 0, buhar: 0 }, mods: [], destan: 0, niyet: null, koruma: true });
+  P.act = idx; P.noAttack = false;
+  ev.push({ t: 'dirilt', side, idx, id: m.id, hp: 1 });
+  log(ev, `${monName(m)} demir dağı delip geri döndü!`);
+}
+
+// Ters Yel: aktif canavardaki yanık, zehir ve zayıflıklar rakibin aktif canavarına geçer
+function ruzgarlaGonder(s, side, ev) {
+  const F = opp(side), m = active(s.players[side]), { burn, poison } = m.st, zayif = m.mods.filter((x) => x.mult < 1);
+  m.st.burn = m.st.poison = 0; m.mods = m.mods.filter((x) => x.mult >= 1);
+  log(ev, `Rüzgâr ${monName(m)} üstündeki kötülükleri karşıya savurdu!`);
+  if (burn) addStatus(s, F, 'burn', burn, ev);
+  if (poison) addStatus(s, F, 'poison', poison, ev);
+  for (const x of zayif) addMod(s, F, { stat: x.stat, mult: x.mult, turns: x.turns }, ev);
+}
+
+// Kart adama: turda bir kez, elden bir kart feda edilir ve 1 kut kazanılır.
+export function canSacrifice(s, side) {
+  const P = s.players[side];
+  if (s.phase !== 'main' || s.side !== side) return 'Sıra sende değil.';
+  if (P.adadi) return 'Bu tur zaten bir kart adadın.';
+  if (!P.hand.length) return 'Elinde kart yok.';
+  return null;
+}
+export function sacrifice(s, side, hi) {
+  const P = s.players[side], err = canSacrifice(s, side) || (P.hand[hi] ? null : 'Kart yok.');
+  if (err) return { error: err };
+  const id = P.hand.splice(hi, 1)[0], ev = [{ t: 'ada', side, id }];
+  P.adadi = true; P.kut++;
+  ev.push({ t: 'kut', side });
+  log(ev, `${P.name === 'Sen' ? '' : `${P.name}: `}${CARDS[id].ad} göğe adandı, 1 kut kazanıldı.`);
+  return { events: ev };
+}
+
+// Boss, büyük hamlesini duyurur; hamle bir sonraki turunda gelir.
+export const niyetliMi = (s, side) => !!s.players[side].niyetli && active(s.players[side]).id === s.players[side].niyetli;
+export function canDeclare(s, side) {
+  const P = s.players[side], m = active(P);
+  return s.phase === 'main' && s.side === side && niyetliMi(s, side) && m.destan >= DESTAN && !m.niyet && !P.noAttack;
+}
+export function declare(s, side) {
+  if (!canDeclare(s, side)) return { error: 'Şu an duyurulamaz.' };
+  const P = s.players[side], m = active(P), ev = [];
+  m.niyet = { tur: P.turns, hasar: 0 };
+  ev.push({ t: 'niyet', side, idx: P.act, name: MONSTERS[m.id].ult.ad });
+  log(ev, `${monName(m)} büyük hamlesine hazırlanıyor: ${MONSTERS[m.id].ult.ad}!`);
   return { events: ev };
 }
 
@@ -368,6 +540,7 @@ export function canAttack(s, side, mi) {
   const P = s.players[side];
   if (s.phase !== 'main' || s.side !== side) return 'Sıra sende değil.';
   if (P.noAttack) return 'Canavarın sersem, bu tur saldıramaz.';
+  if (mi === 'u' && niyetliMi(s, side) && !(active(P).niyet?.tur < P.turns)) return 'Bu hamle önce duyurulmalı.';
   if (mi === 'u') return active(P).destan >= DESTAN ? null : `Destan göstergesi dolmadı (%${active(P).destan}).`;
   const mv = MONSTERS[active(P).id].moves[mi];
   if (!mv) return 'Hamle yok.';
@@ -385,7 +558,12 @@ export function attack(s, side, mi) {
   const ev = [{ t: 'move', side, idx: P.act, name: mv.ad, el: mv.el, hits: mv.p > 0 }];
   log(ev, `${monName(m)}: ${mv.ad}!`);
 
-  if (mv.p > 0) {
+  const buhar = mv.p > 0 && m.st.buhar ? m.st.buhar / 100 : 0;
+  if (mv.p > 0) m.st.buhar = 0;
+  if (buhar && rand(s) < buhar) {
+    ev.push({ t: 'miss', side, kind: 'buhar' });
+    log(ev, `${monName(m)} buharın içinde hedefini göremedi, ıskaladı!`);
+  } else if (mv.p > 0) {
     const trap = springTrap(s, F, 'attack', ev);
     const kind = trap && CARDS[trap.id].fx.trap;
     if (kind === 'miss') {
@@ -393,6 +571,7 @@ export function attack(s, side, mi) {
       log(ev, 'Saldırı bataklığa saplandı ve ıska geçti!');
     } else {
       const r = calcDamage(s, side, mv.p, mv.el);
+      const tep = tepkimeBul(active(D), mv.el);
       if (kind === 'fog') { r.dmg = Math.max(1, r.dmg - 20); r.notes.push('Sis Perdesi −20'); }
       let dealt;
       if (kind === 'mirror') {
@@ -404,6 +583,7 @@ export function attack(s, side, mi) {
         dealt = damage(s, F, r.dmg, ev, { eff: r.eff, crit: r.crit, notes: r.notes });
       }
       addGauge(s, side, dealt * 0.3, ev);
+      tepkimeUygula(s, side, tep, dealt, ev);
       const burners = [...benchFx(P, 'burnChance').map((b) => ({ v: b.v, ad: `${MONSTERS[b.m.id].yedek.ad} (${monName(b.m)})` })), ...aurasN(P, 'burnAura')];
       const bb = burners.reduce((a, x) => a + x.v, 0);
       if (bb && alive(active(D)) && !active(D).st.burn && rand(s) < bb) { log(ev, `${burners.map((x) => x.ad).join(', ')}: kıvılcım sıçradı!`); addStatus(s, F, 'burn', 3, ev); }
@@ -419,6 +599,7 @@ export function attack(s, side, mi) {
         damage(s, side, KAPAN, ev);
         if (alive(m)) addStatus(s, side, 'stun', 1, ev);
       }
+      if (kind === 'venom' && alive(m)) addStatus(s, side, 'poison', 3, ev);
     }
   } else {
     if (fx.self) addMod(s, side, fx.self, ev);
@@ -439,6 +620,8 @@ function ultimate(s, side) {
   const P = s.players[side], F = opp(side), D = s.players[F];
   const m = active(P), u = MONSTERS[m.id].ult, fx = u.fx || {};
   m.destan = 0;
+  const guc = m.niyet ? NIYET.guc : 1;
+  m.niyet = null;
   const ev = [{ t: 'ult', side, idx: P.act, id: m.id, name: u.ad, el: u.el }];
   ev.push({ t: 'gauge', side, idx: P.act, val: 0, full: false });
   log(ev, `${monName(m)} destan hamlesi: ${u.ad}!`);
@@ -446,9 +629,11 @@ function ultimate(s, side) {
   let dealt = 0;
   if (u.p > 0) {
     const hits = u.hits || 1;
-    for (let h = 0; h < hits && alive(active(D)); h++) {
-      const r = calcDamage(s, side, u.p, u.el);
-      dealt += damage(s, F, r.dmg, ev, { eff: r.eff, crit: r.crit, multi: hits > 1, notes: r.notes });
+    for (let h = 0; h < hits && alive(active(D)) && !(h && active(D).koruma); h++) {
+      const r = calcDamage(s, side, u.p * guc, u.el), tep = tepkimeBul(active(D), u.el);
+      const d = damage(s, F, r.dmg, ev, { eff: r.eff, crit: r.crit, multi: hits > 1, notes: r.notes });
+      dealt += d;
+      tepkimeUygula(s, side, tep, d, ev);
       if (fx.burnEach && alive(active(D)) && !active(D).st.burn && rand(s) < fx.burnEach) addStatus(s, F, 'burn', 3, ev);
     }
   }
@@ -487,7 +672,7 @@ export function switchTo(s, side, idx) {
   if (!replacing) {
     const out = active(P);
     ev.push({ t: 'recall', side, idx: P.act, id: out.id });
-    out.mods = [];
+    out.mods = []; out.niyet = null;
     log(ev, `${monName(out)}, geri dön!`);
     P.lastSwitch = P.turns;
   }

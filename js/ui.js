@@ -1,17 +1,17 @@
 // Düello arayüzü: olayları sahne motoruna (dovus.js, sinema.js) ve panellere aktarır; oyun akışını yürütür.
-import { ELEMENTS, MONSTERS, CARDS, TURLER, NADIRLIK, RAKIPLER, elementCarpani, iyelik } from './data.js';
+import { ELEMENTS, MONSTERS, CARDS, TURLER, NADIRLIK, RAKIPLER, TEPKIME, elementCarpani, iyelik } from './data.js';
 import {
-  newDuel, playCard, attack, switchTo, pass, canPlay, canAttack, canSwitch, needsReplace, needsTarget,
-  active, alive, cardCost, setField, MAX_KUT, MAX_SLOT, DESTAN,
+  newDuel, playCard, attack, switchTo, pass, canPlay, canAttack, canSwitch, needsReplace, needsTarget, dirilebilir,
+  active, alive, cardCost, setField, canSacrifice, sacrifice, tepkimeBul, tepkimeGucu, sersem, NIYET, MAX_KUT, MAX_SLOT, DESTAN,
 } from './engine.js';
-import { aiNextAction, aiReplacement } from './ai.js';
+import { aiNextAction, aiReplacement, uygula } from './ai.js';
 import { canavarResmi, kartResmi, rakipResmi, simge, kartYuzu } from './art.js';
 import {
   $, esc, k, wait, HIZLAR, speed, setSpeed, elChip, cardHtml, monCardHtml, show, screen,
   modal, closeModal, closeOn, toast,
 } from './common.js';
-import { yukleYerel, bulutaBaglan } from './save.js';
-import { initMeta, menu, odul, paketler, deste, harita } from './meta.js';
+import { yukleYerel, bulutaBaglan, defterYaz, biliyor } from './save.js';
+import { initMeta, menu, odul, paketler, deste, harita, defterHtml, tepkimeHtml } from './meta.js';
 import { S, tw, ekran, ekranDur, nokta, alanAyarla, arenaKoy, durult } from './sahne.js';
 import { dokuTuval } from './gl.js';
 import * as D from './dovus.js';
@@ -20,7 +20,7 @@ import { ARENA, RAKIP_ARENA } from './arena.js';
 import { sahneBaslat, duelloYukle, gorselVar } from './yukle.js';
 import { ses, muzik, sesAcik, muzikAcik, sesAyarla } from './ses.js';
 
-const G = { st: null, view: null, busy: false, log: [], lastEl: null, team: null, deck: null, R: RAKIPLER[0], faz2: false, arena: null, hamle: null, tuzak: null, sifali: false };
+const G = { st: null, view: null, busy: false, log: [], lastEl: null, team: null, deck: null, R: RAKIPLER[0], faz2: false, arena: null, hamle: null, tuzak: null, sifali: false, kesif: [] };
 const rAdIn = () => iyelik(G.R.ad);
 const karsi = (side) => (side === 'p' ? 'e' : 'p');
 const elRenk = (el) => ELEMENTS[el]?.renk || '#efc566';
@@ -30,21 +30,25 @@ const P = (side) => G.st.players[side];
 const monAt = (side, idx) => P(side).mons[idx];
 
 function syncView() {
-  const v = { act: {}, hp: {}, g: {} };
+  const v = { act: {}, hp: {}, g: {}, niyet: null };
   for (const side of ['p', 'e']) {
     const pl = P(side);
     v.act[side] = pl.act;
     pl.mons.forEach((m, i) => { v.hp[side + i] = m.hp; v.g[side + i] = m.destan; });
   }
+  const n = active(P('e')).niyet;
+  if (n) v.niyet = { hasar: n.hasar };
   G.view = v;
 }
 
-const sersemMi = (side, m, idx) => m.st.stun || (side === G.st.side && P(side).noAttack && idx === P(side).act);
+const sersemMi = (side, m, idx) => sersem(m) || (side === G.st.side && P(side).noAttack && idx === P(side).act);
 function statusList(side, m, idx) {
   const out = [];
+  if (m.koruma) out.push(['koru', 'Korunuyor', 'zirh']);
   if (m.st.burn) out.push(['burn', `Yanık ${m.st.burn}`, 'od']);
   if (m.st.poison) out.push(['poison', `Zehir ${m.st.poison}`, 'zehir']);
   if (sersemMi(side, m, idx)) out.push(['stun', 'Sersem', 'yildiz']);
+  if (m.st.buhar) out.push(['buhar', `Buhar %${m.st.buhar}`, 'buhar']);
   for (const x of m.mods) out.push([x.mult > 1 ? 'up' : 'down', `${x.stat === 'atk' ? 'Güç' : 'Zırh'} ${x.turns}`, x.mult > 1 ? 'yukari' : 'asagi']);
   return out;
 }
@@ -86,13 +90,23 @@ function renderPanel(side) {
   el.querySelector('.yedek').textContent = (bench.length ? 'Yedek: ' + bench.map((x) => MONSTERS[x.id].yedek.ad).join(' · ') : 'Destek etkileri') + ' ›';
 }
 
-// Canavarın üstünde süren etkiler (yanık, zehir, sersem, güçlenme, zayıflama, dolu destan)
+// Boss büyük hamlesini duyurduysa: ne geliyor, nasıl bozulur?
+function renderNiyet() {
+  const el = $('niyet'), n = G.view.niyet, idx = G.view.act.e;
+  el.hidden = !n || idx == null;
+  if (el.hidden) return;
+  const u = MONSTERS[monAt('e', idx).id].ult, kalan = Math.max(1, NIYET.esik - n.hasar);
+  el.innerHTML = `<b>${esc(u.ad)} geliyor!</b><span>Durdur: ${kalan} hasar ya da sersemlet</span><i style="--w:${Math.min(100, (n.hasar / NIYET.esik) * 100)}%"></i>`;
+}
+
+// Canavarın üstünde süren etkiler (yanık, zehir, sersem, buhar, güçlenme, zayıflama, dolu destan, boss niyeti)
 function renderAuras(side) {
   const idx = G.view.act[side];
   if (idx == null || !S.aktor[side]) return;
   const m = monAt(side, idx);
   D.aura(side, {
     burn: m.st.burn > 0, poison: m.st.poison > 0, stun: !!sersemMi(side, m, idx),
+    koruma: !!m.koruma, buhar: m.st.buhar > 0, niyet: side === 'e' && !!G.view.niyet,
     up: m.mods.some((x) => x.mult > 1), down: m.mods.some((x) => x.mult < 1), destan: (G.view.g?.[side + idx] ?? 0) >= DESTAN,
   });
 }
@@ -179,7 +193,7 @@ function render() {
   if (!G.st) return;
   renderTop(); renderSlots('e'); renderSlots('p');
   renderPanel('e'); renderPanel('p'); renderAuras('e'); renderAuras('p');
-  renderBar(); renderHand(); renderField();
+  renderBar(); renderHand(); renderField(); renderNiyet();
   if (gorselVar()) { konumla('e'); konumla('p'); }
 }
 
@@ -225,18 +239,18 @@ async function stage(html, ms, { banner, color, cls = '' } = {}) {
   st.hidden = true; st.innerHTML = '';
 }
 // Oynanan kart ekranın ortasına gelir, parlar ve efekte dönüşür
-async function kartGoster(id, side, { ms = 950, banner, color, gizli = false, cevir = false } = {}) {
+async function kartGoster(id, side, { ms = 950, banner, color, gizli = false, cevir = false, yak = false } = {}) {
   const st = $('stage'), c = CARDS[id], r = gizli ? '#c9a24e' : elRenk(c.el);
-  ses(cevir ? 'tuzak' : 'kart');
+  if (!yak) ses(cevir ? 'tuzak' : 'kart');
   st.className = 'kart';
   st.innerHTML = `<div class="big ${cevir ? 'flip' : ''}" style="--c:${r};--from:${side === 'p' ? '60vh' : '-60vh'}">${gizli ? '<div class="cardback"></div>' : cardHtml(id)}</div>${banner ? `<div class="banner" style="--c:${color || r}">${esc(banner)}</div>` : ''}`;
   st.hidden = false;
   tw(S, { los: 0.6 }, 200);
   SN.kartIsigi(gizli ? null : c.el, cevir);
   await wait(cevir ? ms + 250 : ms);
-  st.querySelector('.big').classList.add('git');
+  st.querySelector('.big').classList.add(yak ? 'yan' : 'git');
   tw(S, { los: 0 }, 420);
-  await wait(300);
+  await wait(yak ? 720 : 300);
   st.hidden = true; st.innerHTML = '';
 }
 
@@ -272,15 +286,16 @@ async function hamleOyna() {
 function tuzakGeliyor(olaylar, i) {
   for (let j = i + 1; j < olaylar.length; j++) {
     const t = olaylar[j].t;
-    if (t === 'trap') return true;
-    if (['dmg', 'miss', 'turn', 'move', 'summon'].includes(t)) return false;
+    if (t === 'trap' || t === 'miss') return true;
+    if (['dmg', 'turn', 'move', 'summon'].includes(t)) return false;
   }
   return false;
 }
 const VURAN_TUZAK = [...D.TUZAK_VURUR, 'ayna'];
-const SIFA_KART = ['sifali_ot', 'kimiz', 'bengu_su', 'umay', 'hayat_agaci'];
+const SIFA_KART = ['sifali_ot', 'kimiz', 'bengu_su', 'umay', 'hayat_agaci', 'toy'];
+const TEP_RENK = { buhar: '#8fd3e8', patlama: '#8fbf1a', ezilme: '#c98a2a', arinma: '#6fc9a0', karaalev: '#9a3ae0' };
 
-const SD = { burn: ['Yandı!', 's-burn'], poison: ['Zehirlendi!', 's-poison'], stun: ['Sersemledi!', 's-stun'], up: ['Güçlendi!', 's-up'], down: ['Zayıfladı!', 's-down'] };
+const SD = { burn: ['Yandı!', 's-burn'], poison: ['Zehirlendi!', 's-poison'], stun: ['Sersemledi!', 's-stun'], buhar: ['Buhar sardı!', 's-buhar'], up: ['Güçlendi!', 's-up'], down: ['Zayıfladı!', 's-down'] };
 
 // Büyük etkilerde arayüz geri çekilir, sahne görünür
 async function izle(acik, f) { const c = $('duel').classList; if (acik && gorselVar()) c.add('izle'); try { return await f(); } finally { c.remove('izle'); } }
@@ -289,6 +304,7 @@ async function playEvent(e, i, olaylar) {
   switch (e.t) {
     case 'msg': msg(e.text); await wait(520); break;
     case 'turn':
+      await kesifGoster();
       msg(e.side === 'p' ? '— Senin turun —' : `— ${rAdIn()} turu —`);
       G.hamle = G.tuzak = null;
       render(); ses('tur');
@@ -296,6 +312,7 @@ async function playEvent(e, i, olaylar) {
       break;
     case 'draw': if (e.side === 'p') ses('cek'); renderHand(e.side === 'p'); renderTop(); await wait(160); break;
     case 'summon':
+      if (e.side === 'e') { G.view.niyet = null; renderNiyet(); }
       G.view.act[e.side] = e.idx; G.view.hp[e.side + e.idx] = e.hp; G.view.g[e.side + e.idx] = monAt(e.side, e.idx).destan;
       await cagir(e.side, e.id);
       break;
@@ -318,7 +335,7 @@ async function playEvent(e, i, olaylar) {
       const gizli = e.set && e.side === 'e';
       if (!gizli) G.lastEl = CARDS[e.id].el;
       await kartGoster(e.id, e.side, { gizli, ms: gizli ? 620 : 1000, banner: gizli ? 'Kapalı kart' : null });
-      renderSlots(e.side, CARDS[e.id].tur === 'surekli' || e.set ? P(e.side).slots.length - 1 : -1); renderTop(); renderHand(); renderBar();
+      if (!CARDS[e.id].fx.yikim) renderSlots(e.side, CARDS[e.id].tur === 'surekli' || e.set ? P(e.side).slots.length - 1 : -1); renderTop(); renderHand(); renderBar();
       G.sifali = SIFA_KART.includes(e.id);
       if (!e.set && CARDS[e.id].tur !== 'alan') await izle(['epik', 'efsanevi'].includes(CARDS[e.id].nadirlik), () => D.kart(e.id, e.side));
       break;
@@ -330,6 +347,11 @@ async function playEvent(e, i, olaylar) {
       break;
     }
     case 'destroy': {
+      if (e.yikim) { // Kalgançı Çak: iki tarafın bütün kartları birlikte yok olur
+        if (olaylar[i - 1]?.yikim) break;
+        ses('kul'); await Promise.all([...document.querySelectorAll('.slot.full')].map((x) => anim(x, 'gone', 430)));
+        renderSlots('e'); renderSlots('p'); break;
+      }
       const sl = $(e.side + 'Slots').children[e.idx];
       if (sl) await anim(sl, 'gone', 430);
       await kartGoster(e.id, e.side, { ms: 700, banner: 'Savruldu!', color: 'var(--ak)', cevir: true });
@@ -365,26 +387,76 @@ async function playEvent(e, i, olaylar) {
     }
     case 'miss':
       G.hamle = null;
-      if (gorselVar()) { const s = D.iska(e.side); await wait(700); ses('iska'); floatText(e.side, 'Saldırı boşa gitti!', 'tag', 10); await s; }
+      if (gorselVar()) { const s = D.iska(e.side, e.kind); await wait(700); ses('iska'); floatText(e.side, e.kind === 'buhar' ? 'Buharda ıskaladı!' : 'Saldırı boşa gitti!', `tag ${e.kind === 'buhar' ? 's-buhar' : ''}`, 10); await s; }
       else { floatText(e.side, 'Iska!', 'tag', 10); await wait(500); }
       break;
     case 'faint':
+      if (e.side === 'e') { G.view.niyet = null; renderNiyet(); }
       ses('bayil');
       if (gorselVar()) await D.bayil(S.aktor[e.side]);
       D.kaldir(e.side); $(e.side + 'Spr').innerHTML = ''; renderPanel(e.side);
       break;
     case 'field':
+      if (!e.id) { stage('', 1000, { banner: 'Alan yok oldu', color: 'var(--kara)', cls: 'light' }); await renderField(900); break; }
       G.lastEl = CARDS[e.id].el; ses('alan');
       stage('', 1150, { banner: CARDS[e.id].ad, color: elRenk(CARDS[e.id].el), cls: 'light' });
       await izle(true, async () => { await SN.alanGec(CARDS[e.id].el); await renderField(1000); });
       break;
     case 'kut': renderBar(); renderTop(); break;
+    case 'dirilt':
+      G.view.act[e.side] = e.idx; G.view.hp[e.side + e.idx] = e.hp; G.view.g[e.side + e.idx] = 0;
+      await cagir(e.side, e.id); floatText(e.side, 'Koruma altında', 'tag gold', 16); await wait(420);
+      break;
+    case 'koru':
+      if (e.idx !== G.view.act[e.side]) break;
+      if (G.hamle && e.side !== G.hamle.side) await hamleOyna();
+      else if (G.tuzak && e.side !== G.tuzak.side) { const t = G.tuzak; G.tuzak = null; await D.tuzak(t.id, t.side); }
+      $('duel').classList.remove('gizli'); if (S.kam.tam) tw(S.kam, { tam: 0 }, 520, 'io');
+      floatText(e.side, 'Hasar almadı!', 'tag gold'); await D.koru(e.side); await wait(260);
+      break;
+    case 'uyan':
+      renderPanel(e.side); renderAuras(e.side); renderBar(); ses('d_up'); floatText(e.side, 'Kendine geldi!', 'tag gold', 16); await D.uyan(e.side); await wait(260);
+      break;
     case 'gauge':
       G.view.g[e.side + e.idx] = e.val;
       if (e.idx === G.view.act[e.side]) { renderPanel(e.side); if (e.full) renderAuras(e.side); }
       if (e.full) { ses('destan'); floatText(e.side, 'Destan hazır!', 'tag gold', -14); await wait(700); }
       break;
+    case 'tepkime': {
+      const t = TEPKIME[e.kind], ilk = defterYaz(e.kind);
+      if (ilk) G.kesif.push(e.kind);
+      G.lastEl = t.el; G.sifali = e.kind === 'arinma';
+      tepkimeYazi(e.kind, ilk);
+      const gosteri = gorselVar() ? D.tepkime(e.kind, e.side) : wait(600);
+      setTimeout(() => renderAuras(e.side === 'p' ? 'e' : 'p'), 420 * k()); // tepkime durumu tüketir
+      await gosteri;
+      break;
+    }
+    case 'ada': {
+      ses('ada'); renderHand(); renderTop();
+      const gosteri = D.ada(e.side);
+      await kartGoster(e.id, e.side, { ms: 640, banner: 'Göğe adandı', color: 'var(--gold)', yak: true });
+      await gosteri; floatText(e.side, '+1 kut', 'tag gold', 6); await wait(260);
+      break;
+    }
+    case 'takas': await takasGoster(e); renderHand(); renderTop(); break;
+    case 'niyet':
+      G.view.niyet = { hasar: 0 };
+      stage('', 1700, { banner: `${e.name}!`, color: '#ff4a30', cls: 'light' });
+      await izle(true, async () => { if (gorselVar()) await D.niyet(e.side); else await wait(900); });
+      renderNiyet(); renderAuras(e.side); await wait(500);
+      break;
+    case 'niyetBoz': {
+      G.view.niyet = null; const el = $('niyet');
+      if (!el.hidden) anim(el, 'kirildi', 460).then(renderNiyet);
+      renderAuras(e.side);
+      stage('', 1100, { banner: 'Hazırlık bozuldu!', color: 'var(--gold)', cls: 'light' });
+      if (gorselVar()) await D.niyetBoz(e.side); else await wait(600);
+      await wait(420);
+      break;
+    }
     case 'ult':
+      if (e.side === 'e') { G.view.niyet = null; renderNiyet(); }
       G.lastEl = e.el;
       $('duel').classList.add('gizli');
       await SN.destanGiris(e);
@@ -392,10 +464,36 @@ async function playEvent(e, i, olaylar) {
   }
 }
 
+// Tepkimenin adı, sahnenin üstüne büyük harflerle düşer
+function tepkimeYazi(kind, ilk) {
+  const n = document.createElement('div');
+  n.className = 'tepyazi'; n.style.setProperty('--c', TEP_RENK[kind]);
+  n.innerHTML = `<b>${esc(TEPKIME[kind].ad)}!</b>${ilk ? '<small>Yeni tepkime</small>' : ''}`;
+  $('fx').append(n); setTimeout(() => n.remove(), 1700 * k());
+}
+// İlk kez görülen tepkimeler düellonun akışı durunca deftere yazılır
+async function kesifGoster() {
+  while (G.kesif.length) {
+    const kind = G.kesif.shift(); ses('kesif');
+    await new Promise((tamam) => {
+      modal(`<div class="kesif"><small>Deftere yazıldı</small><h3>Yeni tepkime keşfettin!</h3></div>${tepkimeHtml(kind)}
+        <p class="lore orta">Bundan sonra "Saldır" menüsünde bu tepkimeyi doğuracak hamleler işaretlenir.</p>
+        <div class="row"><button class="btn main" data-x="close">Devam</button></div>`, { locked: true }).onclick = (ev) => { if (ev.target.closest('[data-x]')) { closeModal(); tamam(); } };
+    });
+  }
+}
+// Takas: verilen kart yukarı, alınan kart aşağı süzülür (rakip takas ederse tersi)
+async function takasGoster(e) {
+  const ben = e.side === 'p', gelen = ben ? e.al : e.ver, giden = ben ? e.ver : e.al;
+  const st = $('stage'); st.className = 'kart takas'; ses('cevir'); setTimeout(() => ses('nadir', { guc: 0.7 }), 420 * k());
+  st.innerHTML = `<div class="tk giden"><small>${ben ? 'Verdiğin' : 'Senden aldığı'}</small>${cardHtml(giden)}</div><div class="tk gelen"><small>${ben ? 'Aldığın' : 'Sana verdiği'}</small>${cardHtml(gelen)}</div>`;
+  st.hidden = false; tw(S, { los: 0.6 }, 200); await wait(2100); st.hidden = true; st.innerHTML = ''; tw(S, { los: 0 }, 400);
+}
+
 async function hasar(e) {
   const ad = MONSTERS[monAt(e.side, e.idx).id].ad;
   if (e.bench) {
-    G.view.hp[e.side + e.idx] = e.hp;
+    G.view.hp[e.side + e.idx] = e.hp; if (e.amount) ses('d_burn', { guc: 0.5 });
     msg(`Yedekteki ${ad} ${e.amount} hasar aldı.`);
     renderPanel(e.side);
     await wait(450);
@@ -406,6 +504,7 @@ async function hasar(e) {
     else if (G.tuzak && e.side !== G.tuzak.side) { const t = G.tuzak; G.tuzak = null; await D.tuzak(t.id, t.side); }
   }
   G.view.hp[e.side + e.idx] = e.hp;
+  if (e.side === 'e' && G.view.niyet) { G.view.niyet.hasar += e.amount; renderNiyet(); }
   $('duel').classList.remove('gizli'); if (S.kam.tam) tw(S.kam, { tam: 0 }, 520, 'io');
   const oran = e.amount / MONSTERS[monAt(e.side, e.idx).id].hp, buyuk = e.crit || e.eff > 1 || oran > 0.22;
   const olum = e.hp <= 0 && !e.dot;
@@ -419,7 +518,8 @@ async function hasar(e) {
   if (e.crit) floatText(e.side, 'Kritik vuruş!', 'tag good', 48);
   else if (e.eff > 1) floatText(e.side, 'Çok etkili!', 'tag good', 48);
   else if (e.eff < 1) floatText(e.side, 'Pek etkili değil', 'tag weak', 48);
-  const why = { burn: ' (yanık)', poison: ' (zehir)', fatigue: ' (yorgunluk)', kabus: ' (kâbus)' }[e.dot] || (e.eff > 1 ? ' — çok etkili!' : e.eff < 1 ? ' — pek etkili değil.' : '');
+  if (e.tep) floatText(e.side, TEPKIME[e.tep].ad, 'tag good', 48);
+  const why = { burn: ' (yanık)', poison: ' (zehir)', fatigue: ' (yorgunluk)', kabus: ' (kâbus)' }[e.dot] || (e.tep ? ` (${TEPKIME[e.tep].ad})` : '') || (e.eff > 1 ? ' — çok etkili!' : e.eff < 1 ? ' — pek etkili değil.' : '');
   msg(`${e.side === 'p' ? 'Senin ' : ''}${ad} ${e.amount} hasar aldı${why}${e.notes?.length ? ` [${e.notes.join(', ')}]` : ''}`);
   if (e.notes?.length) floatText(e.side, e.notes[0] + (e.notes.length > 1 ? ` +${e.notes.length - 1}` : ''), 'tag note', 84);
   await tepki;
@@ -433,6 +533,7 @@ async function playAll(events) {
   syncView();
   for (const s of ['p', 'e']) if (G.view.act[s] == null || G.view.hp[s + G.view.act[s]] <= 0) D.kaldir(s);
   render();
+  if (G.kesif.length) await kesifGoster();
 }
 
 // ---------- akış ----------
@@ -485,9 +586,7 @@ async function flow() {
         renderBar();
         await wait(560);
         const a = aiNextAction(s, 'e', G.R.ai);
-        const ok = await act(() => a.type === 'card' ? playCard(s, 'e', a.hi, a.opt)
-          : a.type === 'attack' ? attack(s, 'e', a.mi)
-          : a.type === 'switch' ? switchTo(s, 'e', a.idx) : pass(s, 'e'));
+        const ok = await act(() => uygula(s, 'e', a));
         if (!ok) await act(() => pass(s, 'e'));
         continue;
       }
@@ -518,8 +617,50 @@ function slotButtons(side) {
   }).join('')}</div><div class="row"><button class="btn" data-x="close">Vazgeç</button></div>`;
 }
 
+// Bilinen bir tepkime bu elementle şimdi doğar mı? Oyuncu keşfetmediyse hiçbir şey söylemez.
+function tepkimeNotu(el) {
+  const kind = tepkimeBul(active(P('e')), el);
+  if (!kind || !biliyor(kind)) return '';
+  const g = tepkimeGucu(G.st, 'p', kind), t = TEPKIME[kind];
+  const ne = { buhar: `rakip %${Math.round(g * 100)} ıskalar`, patlama: `+${g} hasar`, ezilme: t.kisa, arinma: `sana +${g} can`, karaalev: `${g} hasar, yedeklere de` }[kind];
+  return `<span class="tep" style="--c:${TEP_RENK[kind]}">${esc(t.ad)}: ${esc(ne)}</span>`;
+}
+
+// Takas: önce elinden vereceğin kart, sonra rakibin kapalı kartlarından biri
+function takasSec(hi) {
+  const el = P('p').hand, n = Math.min(3, P('e').hand.length);
+  modal(`<h3>Hangi kartı vereceksin?</h3><p class="lore">İşine yaramayan bir kart seç. Takas yalnız bu düello için geçerli.</p>
+    <div class="bench">${el.map((id, i) => (i === hi ? '' : `<button data-i="${i}">${kartResmi(id)}<span class="info"><b>${esc(CARDS[id].ad)}</b><small>${TURLER[CARDS[id].tur]} · ${CARDS[id].c} kut · ${esc(CARDS[id].text)}</small></span></button>`)).join('')}</div>
+    <div class="row"><button class="btn" data-x="close">Vazgeç</button></div>`).onclick = (ev) => {
+    const b = ev.target.closest('.bench button');
+    if (ev.target.closest('[data-x]')) return closeModal();
+    if (!b) return;
+    const ver = Number(b.dataset.i); ses('sec');
+    modal(`<h3>${rAdIn()} elinden birini çek</h3><p class="lore">${esc(CARDS[el[ver]].ad)} gidecek. Karşılığında hangisi gelsin?</p>
+      <div class="cekil">${Array.from({ length: n }, (_, i) => `<button data-i="${i}" aria-label="${i + 1}. kapalı kart"><div class="cardback"></div></button>`).join('')}</div>
+      <div class="row"><button class="btn" data-x="geri">Geri</button></div>`).onclick = (e2) => {
+      const c = e2.target.closest('.cekil button');
+      if (e2.target.closest('[data-x]')) return takasSec(hi);
+      if (c) doPlayer(() => playCard(G.st, 'p', hi, { ver, al: Number(c.dataset.i) }));
+    };
+  };
+}
+
+// Ergenekon'dan Çıkış: yere serilenlerden hangisi dönsün?
+function diriltSec(hi) {
+  modal(`<h3>Kim geri dönsün?</h3><p class="lore">1 canla sahaya çıkar ve sonraki turunun başına kadar hasar almaz.</p>
+    <div class="bench">${dirilebilir(G.st, 'p').map((i) => { const d = MONSTERS[P('p').mons[i].id]; return `<button data-i="${i}" style="--c:${elRenk(d.el)}">${canavarResmi(P('p').mons[i].id)}<span class="info"><span class="pn"><span class="nm">${esc(d.ad)}</span>${elChip(d.el)}</span><small>${d.hp} canı vardı · Yedek: ${esc(d.yedek.ad)}</small></span></button>`; }).join('')}</div>
+    <div class="row"><button class="btn" data-x="close">Vazgeç</button></div>`).onclick = (ev) => {
+    const b = ev.target.closest('.bench button');
+    if (b) return doPlayer(() => playCard(G.st, 'p', hi, { dirilt: Number(b.dataset.i) }));
+    if (ev.target.closest('[data-x]')) closeModal();
+  };
+}
+
 function choosePlay(hi) {
   const id = P('p').hand[hi];
+  if (CARDS[id].fx.dirilt && dirilebilir(G.st, 'p').length > 1) return diriltSec(hi);
+  if (CARDS[id].fx.takas) return takasSec(hi);
   const sec = (baslik, soz, side, anahtar) => {
     modal(`<h3>${baslik}</h3><p class="lore">${soz}</p>${slotButtons(side)}`).onclick = (ev) => {
       const b = ev.target.closest('.bench button');
@@ -536,15 +677,22 @@ function openCard(hi) {
   const id = P('p').hand[hi], err = canPlay(G.st, 'p', hi, probe(hi)), cost = cardCost(G.st, 'p', id);
   const note = !err && needsReplace(G.st, 'p', hi) ? '<p class="lore orta">Alan dolu: oynarsan bir kartının yerine geçer.</p>' : '';
   const uy = cost < CARDS[id].c ? `<p class="lore orta">Element uyumu: sahadaki canavarınla aynı element, ${CARDS[id].c - cost} kut indirim.</p>` : '';
+  const adaErr = canSacrifice(G.st, 'p'), tep = CARDS[id].fx.dmg ? tepkimeNotu(CARDS[id].el) : '';
   ses('sec');
-  modal(`<div class="cardview">${cardHtml(id, '', cost)}</div>${uy}
+  modal(`<div class="cardview">${cardHtml(id, '', cost)}</div>${uy}${tep ? `<p class="orta">${tep}</p>` : ''}
     ${err ? `<p class="why">${esc(err)}</p>` : note}
-    <div class="row"><button class="btn" data-x="close">Kapat</button>
+    <div class="row uc"><button class="btn" data-x="close">Kapat</button>
+    <button class="btn ada" data-x="ada" ${adaErr || G.busy ? 'disabled' : ''}>${P('p').adadi ? 'Adandı' : 'Ada (+1 kut)'}</button>
     <button class="btn main" data-x="play" ${err || G.busy ? 'disabled' : ''}>Oyna (${cost} kut)</button></div>`)
     .onclick = (ev) => {
       const x = ev.target.closest('[data-x]')?.dataset.x;
       if (x === 'close') closeModal();
       if (x === 'play') choosePlay(hi);
+      if (x === 'ada') { // geri alınamaz: ikinci dokunuşta adanır
+        const b = ev.target.closest('[data-x]');
+        if (b.dataset.emin) return doPlayer(() => sacrifice(G.st, 'p', hi));
+        b.dataset.emin = 1; b.classList.add('kir'); b.textContent = 'Emin misin?';
+      }
     };
 }
 
@@ -554,14 +702,14 @@ function openMoves() {
   const uErr = canAttack(G.st, 'p', 'u'), u = d.ult, um = u.p ? elementCarpani(u.el, fel) : 1;
   const ultBtn = `<button class="mv ult" data-i="u" ${uErr ? 'disabled' : ''} style="--c:${elRenk(u.el)}">
     <b>${esc(u.ad)}</b><span class="meta">${elChip(u.el)}<span class="dtag">${uErr ? `%${me.destan}` : 'Hazır'}</span></span>
-    <small>Destan hamlesi · ${esc(u.text)}${um > 1 ? ' <span class="eff">· Çok etkili</span>' : ''}${uErr ? ` · Gösterge %${me.destan}: hasar verdikçe ve aldıkça dolar.` : ''}</small>
+    <small>Destan hamlesi · ${esc(u.text)}${um > 1 ? ' <span class="eff">· Çok etkili</span>' : ''}${uErr ? ` · Gösterge %${me.destan}: hasar verdikçe ve aldıkça dolar.` : ''}</small>${u.p && !uErr ? tepkimeNotu(u.el) : ''}
     <i class="ubar" style="--w:${me.destan}%"></i></button>`;
   ses('sec');
   modal(`<h3>${esc(d.ad)} ne yapsın?</h3><div class="moves">${ultBtn}${d.moves.map((mv, i) => {
     const err = canAttack(G.st, 'p', i), m = mv.p ? elementCarpani(mv.el, fel) : 1;
     return `<button class="mv" data-i="${i}" ${err ? 'disabled' : ''} style="--c:${elRenk(mv.el)}">
       <b>${esc(mv.ad)}</b><span class="meta">${elChip(mv.el)}${mv.p ? `Güç ${mv.p}` : 'Destek'}<span class="costd">${mv.c}</span></span>
-      <small>${esc(mv.text)}${m > 1 ? ' <span class="eff">· Çok etkili</span>' : m < 1 ? ' <span class="weak">· Pek etkili değil</span>' : ''}${err ? ` · ${esc(err)}` : ''}</small></button>`;
+      <small>${esc(mv.text)}${m > 1 ? ' <span class="eff">· Çok etkili</span>' : m < 1 ? ' <span class="weak">· Pek etkili değil</span>' : ''}${err ? ` · ${esc(err)}` : ''}</small>${mv.p ? tepkimeNotu(mv.el) : ''}</button>`;
   }).join('')}</div><div class="row"><button class="btn" data-x="close">Vazgeç</button></div>`)
     .onclick = (ev) => {
       const b = ev.target.closest('.mv');
@@ -645,9 +793,15 @@ function openEffects(side) {
 }
 
 function openLog() {
-  closeOn(modal(`<h3>Olay geçmişi</h3><ol class="log">${G.log.slice().reverse().map((t) => `<li class="${t.startsWith('—') ? 'turn' : ''}">${esc(t)}</li>`).join('')}</ol>
-    <div class="row"><button class="btn" data-x="close">Kapat</button></div>`));
+  modal(`<h3>Olay geçmişi</h3><ol class="log">${G.log.slice().reverse().map((t) => `<li class="${t.startsWith('—') ? 'turn' : ''}">${esc(t)}</li>`).join('')}</ol>
+    <div class="row"><button class="btn" data-x="defter">Defter</button><button class="btn" data-x="close">Kapat</button></div>`).onclick = (ev) => {
+    const x = ev.target.closest('[data-x]')?.dataset.x;
+    if (x === 'defter') openDefter();
+    if (x === 'close') closeModal();
+  };
 }
+
+function openDefter() { ses('sec'); closeOn(modal(`${defterHtml()}<div class="row"><button class="btn main" data-x="close">Kapat</button></div>`)); }
 
 function ayarlar() {
   const ac = (v) => (v ? 'Açık' : 'Kapalı');
@@ -716,7 +870,7 @@ async function startDuel(team, deck, R) {
     pDeck: deck, eDeck: R.deste, seed: Date.now(), eOpts: R.eOpts || {},
   });
   G.st = state; G.log = [];
-  G.view = { act: { p: null, e: null }, hp: {}, g: {} };
+  G.view = { act: { p: null, e: null }, hp: {}, g: {}, niyet: null }; G.kesif = [];
   show('duel');
   $('duel').classList.add('gizli');
   $('eWho').innerHTML = `<span class="madalyon od">${rakipResmi(R.id)}</span><span>${esc(R.ad)}</span>`;
@@ -762,6 +916,7 @@ async function endDuel() {
 $('bHelp').onclick = () => {
   closeOn(modal(`${$('helpTpl').innerHTML}<div class="row"><button class="btn main" data-x="close">Anladım</button></div>`));
 };
+$('bDefter').onclick = openDefter;
 $('hand').onclick = (ev) => { const c = ev.target.closest('.hc'); if (c && !G.busy) openCard(Number(c.dataset.i)); };
 $('bAtk').onclick = () => !G.busy && openMoves();
 $('bSw').onclick = () => !G.busy && openSwitch();

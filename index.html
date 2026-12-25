@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Destan Kartları</title>
-<meta name="claude:search" content="Türk mitolojisi temalı, telefonda dokunarak oynanan sıra tabanlı bir kart düellosu oyunu. Oyuncu Gökbörü, Tepegöz, Şahmeran gibi canavarlardan üç kişilik takım seçer, büyü, tuzak, sürekli ve alan kartları basarak yapay zekâ rakiplere karşı savaşır. Altı rakipli yolculuk, kart paketleri, deste kurma, üç boyutlu çizilmiş canavarlar, büyü efektleri ve ara sahneler içerir.">
+<meta name="claude:search" content="Türk mitolojisi temalı, telefonda dokunarak oynanan sıra tabanlı bir kart düellosu oyunu. Oyuncu Gökbörü, Tepegöz, Şahmeran gibi canavarlardan üç kişilik takım seçer, büyü, tuzak, sürekli ve alan kartları basarak yapay zekâ rakiplere karşı savaşır. Element tepkimeleri, altı rakipli yolculuk, kart paketleri, deste kurma, üç boyutlu çizilmiş canavarlar, büyü efektleri ve ara sahneler içerir.">
 <meta name="theme-color" content="#070d0f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,9 +24,9 @@
         <button id="bDeck" class="btn">Destem</button>
         <button id="bPack" class="btn">Paketler</button>
       </div>
-      <div class="title-alt"><button id="bHelp" class="link">Nasıl oynanır</button><button id="bOpen" class="link">Açılışı izle</button><button id="bSpeed0" class="link">Ayarlar</button></div>
+      <div class="title-alt"><button id="bHelp" class="link">Nasıl oynanır</button><button id="bDefter" class="link">Defter</button><button id="bOpen" class="link">Açılışı izle</button><button id="bSpeed0" class="link">Ayarlar</button></div>
       <p class="ver" id="stat"></p>
-      <p class="ver">Sürüm 0.6.1</p>
+      <p class="ver">Sürüm 0.8</p>
     </div>
   </section>
 
@@ -62,7 +62,7 @@
     <div class="dscroll">
       <h3 class="dsub">Takım <small>Dokun ve değiştir</small></h3>
       <div class="dteam" id="dTeam" role="button" tabindex="0" aria-label="Takımı değiştir"></div>
-      <h3 class="dsub">Kartlar <small>Her karttan en fazla 2, Efsanevi'den 1</small></h3>
+      <h3 class="dsub">Kartlar <small>Her karttan en fazla 3, Efsanevi'den 1</small></h3>
       <div class="dfilter" id="dFilter"></div>
       <div class="dlist" id="dList"></div>
     </div>
@@ -97,6 +97,7 @@
     <div class="arena" id="arena">
       <div class="field-tag" id="fieldTag" hidden></div>
       <div class="panel e" id="ePanel"></div>
+      <div class="niyet" id="niyet" role="status" hidden></div>
       <div class="spr e" id="eSpr" role="button" aria-label="Rakip canavarın ayrıntısı"></div>
       <div class="spr p" id="pSpr" role="button" aria-label="Canavarının ayrıntısı"></div>
       <div class="fx" id="fx"></div>
@@ -126,18 +127,24 @@
     <li><b>Amaç:</b> rakibin üç canavarını da yere sermek.</li>
     <li><b>Kut:</b> her turun başında kut dolar (2'den başlar, en fazla 6). Kartlar ve güçlü hamleler kut harcar.</li>
     <li><b>Kart oyna:</b> elindeki karta dokun, ayrıntısını gör, "Oyna" de. Bir turda istediğin kadar kart oynayabilirsin.</li>
+    <li><b>Kart ada:</b> işine yaramayan bir kartı göğe adarsan 1 kut kazanırsın. Turda bir kez; karta dokun, "Ada" de.</li>
+    <li><b>Kart çekmek:</b> her turun başında 1 kart çekersin. Elin boşsa 2 kart gelir.</li>
+    <li><b>Ağır kartlar:</b> 7 ve 8 kutluk kartlar bir turun olağan 6 kutunu aşar. Kart adayarak, Kut Bereketi oynayarak ya da element uyumuyla yetiş.</li>
     <li><b>Saldır:</b> canavarının hamlelerinden birini seç. Saldırmak turunu bitirir.</li>
     <li><b>Değiştir:</b> yedekteki canavarı sahaya sür. Bu da turunu bitirir; bayılan canavarın yerine seçim ise bedava.</li>
     <li><b>Tuzak kartları</b> kapalı dizilir, rakip saldırınca açılır. <b>Sürekli kartlar</b> alanda kaldıkça etki eder. Kart dizme alanında 3 yer var; alan doluyken yeni kart koyarsan hangisinin yerine geçeceğini seçersin.</li>
     <li><b>Kasırga</b> rakibin alanındaki bir kartı (kapalı tuzaklar dahil) yok eder.</li>
+    <li><b>Takas</b> elindeki bir kartı rakibin elinden çektiğin kapalı bir kartla değiştirir; yalnız o düello için.</li>
     <li><b>Alan kartı</b> savaş alanını değiştirir ve bazı elementleri güçlendirir.</li>
     <li><b>Elementler:</b> Su › Od › Yer › Su. Ak ve Kara birbirine karşı güçlüdür. Güçlü saldırı 1,5 kat, zayıf saldırı 0,75 kat vurur.</li>
+    <li><b>Tepkimeler:</b> bazı elementler yanan, zehirli ya da sersem bir canavara değince beklenmedik şeyler olur. Hangileri mi? Dene ve gör; keşfettiklerin "Defter"e yazılır.</li>
     <li><b>Yolculuk:</b> haritada rakipler sırayla açılır. Her rakibin kendi takımı, destesi ve zorluğu var. İlk zaferde özel ödül alırsın: kart, bol akçe ya da yeni canavar (Tulpar, Karakoncolos, Erlik Han). Son rakip Erlik Han yarı canında ikinci aşamaya geçer!</li>
+    <li><b>Boss niyeti:</b> Erlik Han büyük hamlesini bir tur önceden duyurur. O tur yeterince hasar verir ya da onu sersemletirsen hazırlığı bozulur.</li>
     <li><b>Element uyumu:</b> kartın elementi sahadaki canavarınla aynıysa kart 1 kut ucuza gelir (yeşil bedel, "Uyum" etiketi).</li>
     <li><b>Tuzak tetikleyicileri:</b> her tuzak farklı anda açılır: saldırıda, büyüde, değiştirmede ya da canavarın yere serilince. Kartın tür satırında yazar. Rakibin kapalı kartı ne olabilir, tahmin et!</li>
     <li><b>Alanların bedeli vardır:</b> Kaf Dağı'nda tuzaklar açılmaz, Yeraltı Dünyası Kara olmayanları yakar, Ulu Bozkır'da değiştirmek turu bitirmez...</li>
     <li><b>Destek etkileri:</b> kendi panelindeki "Yedek: … ›" satırına ya da rakibin panelindeki <b>i</b> simgesine dokun: yedek yeteneklerini kimin verdiğini, açık sürekli kartları ve alanı görürsün. Hasar mesajlarında da etkinin kaynağı yazar.</li>
-    <li><b>Koleksiyon:</b> düello kazandıkça akçe kazan (<span class="eko"></span>), paket aç, "Destem" ekranında 20 kartlık desteni ve 3 canavarlık takımını kur.</li>
+    <li><b>Koleksiyon:</b> düello kazandıkça akçe kazan (<span class="eko"></span>), paket aç, "Destem" ekranında 30 kartlık desteni ve 3 canavarlık takımını kur. Aynı karttan en çok 3 tane, Efsanevilerden 1 tane koyabilirsin.</li>
     <li><b>Destan göstergesi:</b> canavarın hasar verdikçe ve aldıkça dolar. Dolunca "Saldır" menüsünde o canavara özel destan hamlesi açılır: kut harcamaz, tuzakları tetiklemez.</li>
     <li><b>Yedek yetenekleri:</b> yedekte bekleyen ayaktaki canavarlar sahadakine pasif destek verir (örneğin Dev Gölgesi aldığı hasarı azaltır). Takımını buna göre kur.</li>
     <li><b>Rakibin kutu</b> üst çubukta görünür: kendi turunda kalan kutu, senin turunda bir sonraki turunda alacağı kutu.</li>
