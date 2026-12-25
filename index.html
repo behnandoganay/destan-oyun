@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Destan Kartları</title>
+<meta name="claude:search" content="Türk mitolojisi temalı, telefonda dokunarak oynanan sıra tabanlı bir kart düellosu oyunu. Oyuncu Gökbörü, Tepegöz, Şahmeran gibi canavarlardan üç kişilik takım seçer, büyü, tuzak, sürekli ve alan kartları basarak yapay zekâ rakiplere karşı savaşır. Altı rakipli yolculuk, kart paketleri, deste kurma, üç boyutlu çizilmiş canavarlar, büyü efektleri ve ara sahneler içerir.">
+<meta name="theme-color" content="#070d0f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700;800&family=Noto+Sans+Old+Turkic&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="app">
+  <canvas id="sahne" aria-hidden="true"></canvas>
+
+  <section id="title" class="screen">
+    <h1 class="logo"><img src="gorsel/ui/logo.webp" alt="Destan Kartları" width="900" height="520"></h1>
+    <div class="title-box">
+      <div class="akce-bar" id="akceBar"></div>
+      <div class="title-btns">
+        <button id="bStart" class="btn main wide">Yolculuk</button>
+        <button id="bDeck" class="btn">Destem</button>
+        <button id="bPack" class="btn">Paketler</button>
+      </div>
+      <div class="title-alt"><button id="bHelp" class="link">Nasıl oynanır</button><button id="bOpen" class="link">Açılışı izle</button><button id="bSpeed0" class="link">Ayarlar</button></div>
+      <p class="ver" id="stat"></p>
+      <p class="ver">Sürüm 0.6.1</p>
+    </div>
+  </section>
+
+  <script>
+    // İlk girişte başlık görünmeden açılış filmi hazırlanır
+    try { if (localStorage.getItem('destan.acilis') !== '1' && document.createElement('canvas').getContext('webgl2')) document.getElementById('title').hidden = true; } catch (e) {}
+  </script>
+
+  <section id="pick" class="screen koyu" hidden>
+    <header class="pick-head">
+      <h2>Takımını seç</h2>
+      <p>Üç canavar seç. İlk seçtiğin düelloyu başlatır; yedekteki ikisi pasif destek verir.</p>
+    </header>
+    <div id="pickGrid" class="pick-grid"></div>
+    <footer class="pick-foot">
+      <button id="bBack" class="btn">Geri</button>
+      <button id="bConfirm" class="btn main" disabled>Takımı onayla</button>
+    </footer>
+  </section>
+
+  <section id="harita" class="screen koyu" hidden>
+    <header class="pick-head">
+      <div class="hrow"><h2>Yolculuk</h2><button id="hBack" class="btn tiny">Menü</button></div>
+    </header>
+    <div class="hlist" id="hList"></div>
+  </section>
+
+  <section id="deste" class="screen koyu" hidden>
+    <header class="pick-head">
+      <div class="hrow"><h2>Destem</h2><span class="count" id="dCount"></span></div>
+      <p id="dInfo"></p>
+    </header>
+    <div class="dscroll">
+      <h3 class="dsub">Takım <small>Dokun ve değiştir</small></h3>
+      <div class="dteam" id="dTeam" role="button" tabindex="0" aria-label="Takımı değiştir"></div>
+      <h3 class="dsub">Kartlar <small>Her karttan en fazla 2, Efsanevi'den 1</small></h3>
+      <div class="dfilter" id="dFilter"></div>
+      <div class="dlist" id="dList"></div>
+    </div>
+    <footer class="pick-foot">
+      <button id="dBack" class="btn">Menü</button>
+      <button id="dAuto" class="btn">Otomatik</button>
+      <button id="dPlay" class="btn main">Yolculuk</button>
+    </footer>
+  </section>
+
+  <section id="paket" class="screen" hidden>
+    <header class="pick-head saydam">
+      <div class="hrow"><h2>Kart paketleri</h2><span class="akce" id="pAkce"></span></div>
+    </header>
+    <div class="pstage"><div class="pack" id="packArt"><img src="gorsel/ui/paket.webp" alt="Kart paketi" width="520" height="728"></div></div>
+    <div class="pinfo" id="pInfo"></div>
+    <footer class="pick-foot">
+      <button id="pBack" class="btn">Menü</button>
+      <button id="pOpen" class="btn main">Paket aç</button>
+    </footer>
+  </section>
+
+  <section id="duel" class="screen" hidden>
+    <header class="d-top">
+      <div class="who" id="eWho"></div>
+      <div class="e-hand" id="eHand"></div>
+      <div class="kut ekut" id="eKut"></div>
+      <div class="deck" id="eDeck"></div>
+      <button id="bSpeed" class="btn tiny" aria-label="Ayarlar">Ayar</button>
+    </header>
+    <div class="slots" id="eSlots"></div>
+    <div class="arena" id="arena">
+      <div class="field-tag" id="fieldTag" hidden></div>
+      <div class="panel e" id="ePanel"></div>
+      <div class="spr e" id="eSpr" role="button" aria-label="Rakip canavarın ayrıntısı"></div>
+      <div class="spr p" id="pSpr" role="button" aria-label="Canavarının ayrıntısı"></div>
+      <div class="fx" id="fx"></div>
+    </div>
+    <div class="panel p" id="pPanel"></div>
+    <div class="msg" id="msg" role="button" aria-label="Olay geçmişini aç"><span id="msgText" aria-live="polite"></span><small>Geçmiş</small></div>
+    <div class="slots" id="pSlots"></div>
+    <div class="bar">
+      <div class="kut" id="kut"></div>
+      <button id="bAtk" class="btn act">Saldır</button>
+      <button id="bSw" class="btn act">Değiştir</button>
+      <button id="bEnd" class="btn act">Turu bitir</button>
+    </div>
+    <div class="hand" id="hand"></div>
+  </section>
+
+  <div id="sinema" hidden><div class="sn-yazi" id="snYazi"></div><button class="btn tiny" id="snGec">Geç ▸</button></div>
+  <div id="yukle" hidden><div class="yk-ic"><b id="ykAd"></b><div class="yk-bar"><i id="ykBar"></i></div><small id="ykSoz"></small></div></div>
+  <div id="stage" hidden></div>
+  <div id="modal" hidden></div>
+  <div id="toast" role="status" hidden></div>
+</main>
+
+<template id="helpTpl">
+  <h3>Nasıl oynanır</h3>
+  <ul class="help">
+    <li><b>Amaç:</b> rakibin üç canavarını da yere sermek.</li>
+    <li><b>Kut:</b> her turun başında kut dolar (2'den başlar, en fazla 6). Kartlar ve güçlü hamleler kut harcar.</li>
+    <li><b>Kart oyna:</b> elindeki karta dokun, ayrıntısını gör, "Oyna" de. Bir turda istediğin kadar kart oynayabilirsin.</li>
+    <li><b>Saldır:</b> canavarının hamlelerinden birini seç. Saldırmak turunu bitirir.</li>
+    <li><b>Değiştir:</b> yedekteki canavarı sahaya sür. Bu da turunu bitirir; bayılan canavarın yerine seçim ise bedava.</li>
+    <li><b>Tuzak kartları</b> kapalı dizilir, rakip saldırınca açılır. <b>Sürekli kartlar</b> alanda kaldıkça etki eder. Kart dizme alanında 3 yer var; alan doluyken yeni kart koyarsan hangisinin yerine geçeceğini seçersin.</li>
+    <li><b>Kasırga</b> rakibin alanındaki bir kartı (kapalı tuzaklar dahil) yok eder.</li>
+    <li><b>Alan kartı</b> savaş alanını değiştirir ve bazı elementleri güçlendirir.</li>
+    <li><b>Elementler:</b> Su › Od › Yer › Su. Ak ve Kara birbirine karşı güçlüdür. Güçlü saldırı 1,5 kat, zayıf saldırı 0,75 kat vurur.</li>
+    <li><b>Yolculuk:</b> haritada rakipler sırayla açılır. Her rakibin kendi takımı, destesi ve zorluğu var. İlk zaferde özel ödül alırsın: kart, bol akçe ya da yeni canavar (Tulpar, Karakoncolos, Erlik Han). Son rakip Erlik Han yarı canında ikinci aşamaya geçer!</li>
+    <li><b>Element uyumu:</b> kartın elementi sahadaki canavarınla aynıysa kart 1 kut ucuza gelir (yeşil bedel, "Uyum" etiketi).</li>
+    <li><b>Tuzak tetikleyicileri:</b> her tuzak farklı anda açılır: saldırıda, büyüde, değiştirmede ya da canavarın yere serilince. Kartın tür satırında yazar. Rakibin kapalı kartı ne olabilir, tahmin et!</li>
+    <li><b>Alanların bedeli vardır:</b> Kaf Dağı'nda tuzaklar açılmaz, Yeraltı Dünyası Kara olmayanları yakar, Ulu Bozkır'da değiştirmek turu bitirmez...</li>
+    <li><b>Destek etkileri:</b> kendi panelindeki "Yedek: … ›" satırına ya da rakibin panelindeki <b>i</b> simgesine dokun: yedek yeteneklerini kimin verdiğini, açık sürekli kartları ve alanı görürsün. Hasar mesajlarında da etkinin kaynağı yazar.</li>
+    <li><b>Koleksiyon:</b> düello kazandıkça akçe kazan (<span class="eko"></span>), paket aç, "Destem" ekranında 20 kartlık desteni ve 3 canavarlık takımını kur.</li>
+    <li><b>Destan göstergesi:</b> canavarın hasar verdikçe ve aldıkça dolar. Dolunca "Saldır" menüsünde o canavara özel destan hamlesi açılır: kut harcamaz, tuzakları tetiklemez.</li>
+    <li><b>Yedek yetenekleri:</b> yedekte bekleyen ayaktaki canavarlar sahadakine pasif destek verir (örneğin Dev Gölgesi aldığı hasarı azaltır). Takımını buna göre kur.</li>
+    <li><b>Rakibin kutu</b> üst çubukta görünür: kendi turunda kalan kutu, senin turunda bir sonraki turunda alacağı kutu.</li>
+    <li><b>Durumlar:</b> yanan canavarın üstünde kıvılcımlar, zehirlide yeşil kabarcıklar, sersemde dönen yıldızlar görürsün. Güçlenince yukarı, zayıflayınca aşağı oklar çıkar.</li>
+    <li>Canavara ya da karta dokunursan ayrıntısını görürsün. Mesaj kutusuna dokunursan olay geçmişi açılır; üstteki "Ayar" ile animasyon hızını ve sesi ayarlarsın.</li>
+    <li><b>Ara sahneler:</b> sağ üstteki "Geç" ile atlanır. Açılış sahnesini ana menüden yeniden izleyebilirsin.</li>
+  </ul>
+  <p class="lore">Canavarlardaki insan yüzleri, açık lisanslı MakeHuman modelinden yola çıkılarak üretildi.</p>
+</template>
+<script type="module" src="js/ui.js"></script>
+</body>
+</html>
