@@ -24,9 +24,9 @@
         <button id="bDeck" class="btn">Destem</button>
         <button id="bPack" class="btn">Paketler</button>
       </div>
-      <div class="title-alt"><button id="bHelp" class="link">Nasıl oynanır</button><button id="bDefter" class="link">Defter</button><button id="bOpen" class="link">Açılışı izle</button><button id="bSpeed0" class="link">Ayarlar</button></div>
+      <div class="title-alt"><button id="bHelp" class="link" data-t>Nasıl oynanır</button><button id="bDefter" class="link" data-t>Defter</button><button id="bOpen" class="link" data-t>Açılışı izle</button><button id="bSpeed0" class="link" data-t>Ayarlar</button></div>
       <p class="ver" id="stat"></p>
-      <p class="ver">Sürüm 0.8</p>
+      <p class="ver">Sürüm 0.9</p>
     </div>
   </section>
 
@@ -37,50 +37,50 @@
 
   <section id="pick" class="screen koyu" hidden>
     <header class="pick-head">
-      <h2>Takımını seç</h2>
-      <p>Üç canavar seç. İlk seçtiğin düelloyu başlatır; yedekteki ikisi pasif destek verir.</p>
+      <h2 data-t>Takımını seç</h2>
+      <p data-t>Üç canavar seç. İlk seçtiğin düelloyu başlatır; yedekteki ikisi pasif destek verir.</p>
     </header>
     <div id="pickGrid" class="pick-grid"></div>
     <footer class="pick-foot">
-      <button id="bBack" class="btn">Geri</button>
+      <button id="bBack" class="btn" data-t>Geri</button>
       <button id="bConfirm" class="btn main" disabled>Takımı onayla</button>
     </footer>
   </section>
 
   <section id="harita" class="screen koyu" hidden>
     <header class="pick-head">
-      <div class="hrow"><h2>Yolculuk</h2><button id="hBack" class="btn tiny">Menü</button></div>
+      <div class="hrow"><h2 data-t>Yolculuk</h2><button id="hBack" class="btn tiny" data-t>Menü</button></div>
     </header>
     <div class="hlist" id="hList"></div>
   </section>
 
   <section id="deste" class="screen koyu" hidden>
     <header class="pick-head">
-      <div class="hrow"><h2>Destem</h2><span class="count" id="dCount"></span></div>
+      <div class="hrow"><h2 data-t>Destem</h2><span class="count" id="dCount"></span></div>
       <p id="dInfo"></p>
     </header>
     <div class="dscroll">
-      <h3 class="dsub">Takım <small>Dokun ve değiştir</small></h3>
-      <div class="dteam" id="dTeam" role="button" tabindex="0" aria-label="Takımı değiştir"></div>
-      <h3 class="dsub">Kartlar <small>Her karttan en fazla 3, Efsanevi'den 1</small></h3>
+      <h3 class="dsub"><span data-t>Takım</span> <small data-t>Dokun ve değiştir</small></h3>
+      <div class="dteam" id="dTeam" role="button" tabindex="0" data-ta aria-label="Takımı değiştir"></div>
+      <h3 class="dsub"><span data-t>Kartlar</span> <small data-t>Her karttan en fazla 3, Efsanevi'den 1</small></h3>
       <div class="dfilter" id="dFilter"></div>
       <div class="dlist" id="dList"></div>
     </div>
     <footer class="pick-foot">
-      <button id="dBack" class="btn">Menü</button>
-      <button id="dAuto" class="btn">Otomatik</button>
-      <button id="dPlay" class="btn main">Yolculuk</button>
+      <button id="dBack" class="btn" data-t>Menü</button>
+      <button id="dAuto" class="btn" data-t>Otomatik</button>
+      <button id="dPlay" class="btn main" data-t>Yolculuk</button>
     </footer>
   </section>
 
   <section id="paket" class="screen" hidden>
     <header class="pick-head saydam">
-      <div class="hrow"><h2>Kart paketleri</h2><span class="akce" id="pAkce"></span></div>
+      <div class="hrow"><h2 data-t>Kart paketleri</h2><span class="akce" id="pAkce"></span></div>
     </header>
     <div class="pstage"><div class="pack" id="packArt"><img src="gorsel/ui/paket.webp" alt="Kart paketi" width="520" height="728"></div></div>
     <div class="pinfo" id="pInfo"></div>
     <footer class="pick-foot">
-      <button id="pBack" class="btn">Menü</button>
+      <button id="pBack" class="btn" data-t>Menü</button>
       <button id="pOpen" class="btn main">Paket aç</button>
     </footer>
   </section>
@@ -91,30 +91,30 @@
       <div class="e-hand" id="eHand"></div>
       <div class="kut ekut" id="eKut"></div>
       <div class="deck" id="eDeck"></div>
-      <button id="bSpeed" class="btn tiny" aria-label="Ayarlar">Ayar</button>
+      <button id="bSpeed" class="btn tiny" data-ta aria-label="Ayarlar" data-t>Ayar</button>
     </header>
     <div class="slots" id="eSlots"></div>
     <div class="arena" id="arena">
       <div class="field-tag" id="fieldTag" hidden></div>
       <div class="panel e" id="ePanel"></div>
       <div class="niyet" id="niyet" role="status" hidden></div>
-      <div class="spr e" id="eSpr" role="button" aria-label="Rakip canavarın ayrıntısı"></div>
-      <div class="spr p" id="pSpr" role="button" aria-label="Canavarının ayrıntısı"></div>
+      <div class="spr e" id="eSpr" role="button" data-ta aria-label="Rakip canavarın ayrıntısı"></div>
+      <div class="spr p" id="pSpr" role="button" data-ta aria-label="Canavarının ayrıntısı"></div>
       <div class="fx" id="fx"></div>
     </div>
     <div class="panel p" id="pPanel"></div>
-    <div class="msg" id="msg" role="button" aria-label="Olay geçmişini aç"><span id="msgText" aria-live="polite"></span><small>Geçmiş</small></div>
+    <div class="msg" id="msg" role="button" data-ta aria-label="Olay geçmişini aç"><span id="msgText" aria-live="polite"></span><small data-t>Geçmiş</small></div>
     <div class="slots" id="pSlots"></div>
     <div class="bar">
       <div class="kut" id="kut"></div>
-      <button id="bAtk" class="btn act">Saldır</button>
-      <button id="bSw" class="btn act">Değiştir</button>
-      <button id="bEnd" class="btn act">Turu bitir</button>
+      <button id="bAtk" class="btn act" data-t>Saldır</button>
+      <button id="bSw" class="btn act" data-t>Değiştir</button>
+      <button id="bEnd" class="btn act" data-t>Turu bitir</button>
     </div>
     <div class="hand" id="hand"></div>
   </section>
 
-  <div id="sinema" hidden><div class="sn-yazi" id="snYazi"></div><button class="btn tiny" id="snGec">Geç ▸</button></div>
+  <div id="sinema" hidden><div class="sn-yazi" id="snYazi"></div><button class="btn tiny" id="snGec" data-t>Geç ▸</button></div>
   <div id="yukle" hidden><div class="yk-ic"><b id="ykAd"></b><div class="yk-bar"><i id="ykBar"></i></div><small id="ykSoz"></small></div></div>
   <div id="stage" hidden></div>
   <div id="modal" hidden></div>
@@ -145,12 +145,47 @@
     <li><b>Alanların bedeli vardır:</b> Kaf Dağı'nda tuzaklar açılmaz, Yeraltı Dünyası Kara olmayanları yakar, Ulu Bozkır'da değiştirmek turu bitirmez...</li>
     <li><b>Destek etkileri:</b> kendi panelindeki "Yedek: … ›" satırına ya da rakibin panelindeki <b>i</b> simgesine dokun: yedek yeteneklerini kimin verdiğini, açık sürekli kartları ve alanı görürsün. Hasar mesajlarında da etkinin kaynağı yazar.</li>
     <li><b>Koleksiyon:</b> düello kazandıkça akçe kazan (<span class="eko"></span>), paket aç, "Destem" ekranında 30 kartlık desteni ve 3 canavarlık takımını kur. Aynı karttan en çok 3 tane, Efsanevilerden 1 tane koyabilirsin.</li>
+    <li><b>Seviyeler:</b> takımındaki canavarlar düellolardan puan toplar: zafer 2, yenilgi 1. Her seviye canını ve gücünü artırır, efsanesinden bir parça açar. 2. seviyede iki yetenekten birini seçersin; "Destem"de canavarın <b>i</b> simgesinden 50 akçeye değiştirebilirsin. Yendiğin rakipler de takımınla birlikte güçlenir.</li>
     <li><b>Destan göstergesi:</b> canavarın hasar verdikçe ve aldıkça dolar. Dolunca "Saldır" menüsünde o canavara özel destan hamlesi açılır: kut harcamaz, tuzakları tetiklemez.</li>
     <li><b>Yedek yetenekleri:</b> yedekte bekleyen ayaktaki canavarlar sahadakine pasif destek verir (örneğin Dev Gölgesi aldığı hasarı azaltır). Takımını buna göre kur.</li>
     <li><b>Rakibin kutu</b> üst çubukta görünür: kendi turunda kalan kutu, senin turunda bir sonraki turunda alacağı kutu.</li>
     <li><b>Durumlar:</b> yanan canavarın üstünde kıvılcımlar, zehirlide yeşil kabarcıklar, sersemde dönen yıldızlar görürsün. Güçlenince yukarı, zayıflayınca aşağı oklar çıkar.</li>
-    <li>Canavara ya da karta dokunursan ayrıntısını görürsün. Mesaj kutusuna dokunursan olay geçmişi açılır; üstteki "Ayar" ile animasyon hızını ve sesi ayarlarsın.</li>
+    <li>Canavara ya da karta dokunursan ayrıntısını görürsün. Mesaj kutusuna dokunursan olay geçmişi açılır; üstteki "Ayar" ile animasyon hızını, sesi ve oyunun ağzını ("Destan ağzı") ayarlarsın.</li>
     <li><b>Ara sahneler:</b> sağ üstteki "Geç" ile atlanır. Açılış sahnesini ana menüden yeniden izleyebilirsin.</li>
+  </ul>
+  <p class="lore">Canavarlardaki insan yüzleri, açık lisanslı MakeHuman modelinden yola çıkılarak üretildi.</p>
+</template>
+<template id="helpTplD">
+  <h3>Cenk usulü</h3>
+  <ul class="help">
+    <li><b>Maksat:</b> hasmın üç canavarını da toprağa düşürmek.</li>
+    <li><b>Kut:</b> her turun başında gök sana kut verir (2'den başlar, en çok 6). Kart da ister kut, yaman hamle de.</li>
+    <li><b>Kart sür:</b> elindeki karta dokun, sırrını gör, "Sür" de. Bir turda dilediğin kadar kart sürersin.</li>
+    <li><b>Göğe ada:</b> işine yaramayan kartı göğe adarsan 1 kut bulursun. Turda bir kez; karta dokun, "Ada" de.</li>
+    <li><b>Kart çekmek:</b> her turun başında 1 kart çekersin. Elin boşsa 2 kart gelir.</li>
+    <li><b>Ağır kartlar:</b> 7 ve 8 kutluk kartlar bir turun olağan 6 kutunu aşar. Kart adayarak, Kut Bereketi sürerek ya da "Kan çeker" ucuzluğuyla yetişirsin.</li>
+    <li><b>Hücum:</b> canavarının hamlelerinden birini seç. Hücum etmek turunu bitirir.</li>
+    <li><b>Değiş:</b> yedekteki canavarı meydana sür. Bu da turunu bitirir; toprağa düşenin yerine geçen ise bedel istemez.</li>
+    <li><b>Tuzak kartları</b> yüzü kapalı dizilir, hasım hücum edince açılır. <b>Daimî kartlar</b> dizide durdukça işler. Dizinde 3 yer var; dizin doluyken yeni kart sürersen hangisinin yerine geçeceğini seçersin.</li>
+    <li><b>Kasırga</b> hasmın dizisindeki bir kartı (yüzü kapalı tuzaklar dahil) yok eder.</li>
+    <li><b>Takas</b> elindeki bir kartı hasmın elinden çektiğin kapalı bir kartla değişir; yalnız o cenk için.</li>
+    <li><b>Yurt kartı</b> cenk yerini değiştirir, kimi elementleri güçlendirir.</li>
+    <li><b>Elementler:</b> Su › Od › Yer › Su. Ak ile Kara birbirine karşı güçlüdür. Güçlü saldırı 1,5 kat, zayıf saldırı 0,75 kat vurur.</li>
+    <li><b>Kadim sırlar:</b> kimi elementler yanan, ağulu ya da sersem bir canavara değince akla gelmedik işler olur. Hangileri mi? Dene de gör; erdiğin sırlar "Sır defteri"ne yazılır.</li>
+    <li><b>Sefer:</b> yolunu gözleyen hasımlar sırayla çıkar. Her birinin kendi yoldaşları, destesi ve çetinliği var. İlk zaferde ganimet alırsın: kart, bol akçe ya da yeni yoldaş (Tulpar, Karakoncolos, Erlik Han). Son hasım Erlik Han'ın canı yarılandı mı asıl yüzünü gösterir!</li>
+    <li><b>Erlik Han'ın niyeti:</b> büyük hamlesini bir tur evvel ilan eder. O tur yeterince hasar vurur ya da onu sersemletirsen hevesi kursağında kalır.</li>
+    <li><b>Kan çeker:</b> kartın elementi meydandaki canavarınla aynıysa kart 1 kut ucuza gelir (yeşil bedel, "Kan çeker" yazısı).</li>
+    <li><b>Tuzağın vakti:</b> her tuzak başka anda açılır: hücumda, efsunda, değişmede ya da canavarın toprağa düşünce. Kartın tür satırında yazar. Hasmın yüzü kapalı kartı ne ola ki, sen kestir!</li>
+    <li><b>Her yurdun bedeli var:</b> Kaf Dağı'nda tuzaklar açılmaz, Yeraltı Dünyası Kara olmayanları yakar, Ulu Bozkır'da değişmek turu bitirmez...</li>
+    <li><b>Arka çıkanlar:</b> kendi panelindeki "Yedekte: … ›" satırına ya da hasmın panelindeki <b>i</b> simgesine dokun: yedek hünerlerini kimin verdiğini, yüzü açık daimî kartları ve yurdu görürsün. Yara iletilerinde de gücün kaynağı yazar.</li>
+    <li><b>Sandık:</b> cenk ettikçe akçe kazan (<span class="eko"></span>), heybe aç, "Destem"de 30 kartlık desteni ve 3 canavarlık yoldaşlarını kur. Aynı karttan en çok 3 tane, Efsanelerden 1 tane koyabilirsin.</li>
+    <li><b>Mertebeler:</b> yoldaşların cenkten nam toplar: zafer 2, bozgun 1. Her mertebe canını ve gücünü artırır, destanından bir parça açar. 2. mertebede iki hünerden birini seçersin; "Destem"de canavarın <b>i</b> simgesinden 50 akçeye değişirsin. Yendiğin hasımlar da yoldaşlarınla bir güçlenir.</li>
+    <li><b>Destan göstergesi:</b> canavarın yara açtıkça da aldıkça da dolar. Dolunca "Hücum"da o canavara has destan hamlesi açılır: kut harcamaz, tuzakları uyandırmaz.</li>
+    <li><b>Yedek hünerleri:</b> yedekte bekleyen, ayaktaki canavarlar meydandakine arka çıkar (misal Dev Gölgesi aldığı hasarı azaltır). Yoldaşını buna göre seç.</li>
+    <li><b>Hasmın kutu</b> üst çubukta görünür: kendi turunda kalan kutu, senin turunda bir sonraki turunda alacağı kutu.</li>
+    <li><b>Hâller:</b> yanan canavarın üstünde kıvılcım, ağuluda yeşil kabarcık, sersemde dönen yıldız görürsün. Güçlenince yukarı, takati kesilince aşağı oklar çıkar.</li>
+    <li>Canavara ya da karta dokunursan sırrını görürsün. İleti kutusuna dokunursan cengin güncesi açılır; üstteki "Ayar" ile cengin hızını, sesi ve oyunun ağzını ayarlarsın.</li>
+    <li><b>Ara sahneler:</b> sağ üstteki "Geç" ile atlanır. Açılış destanını ana menüden yeniden dinleyebilirsin.</li>
   </ul>
   <p class="lore">Canavarlardaki insan yüzleri, açık lisanslı MakeHuman modelinden yola çıkılarak üretildi.</p>
 </template>

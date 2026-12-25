@@ -1,7 +1,7 @@
 // Basit ama kurnaz rakip: her çağrıda tek bir eylem seçer.
 import { MONSTERS, CARDS, elementCarpani } from './data.js';
 import {
-  active, alive, opp, calcDamage, canPlay, canAttack, needsReplace, cardCost, dirilebilir, sersem, MAX_SLOT, NIYET, tepkimeBul, tepkimeGucu,
+  active, alive, opp, maxHp, calcDamage, canPlay, canAttack, needsReplace, cardCost, dirilebilir, sersem, MAX_SLOT, NIYET, tepkimeBul, tepkimeGucu,
   canSacrifice, canDeclare, playCard, attack, switchTo, pass, sacrifice, declare,
 } from './engine.js';
 
@@ -17,7 +17,7 @@ function tepkimeDegeri(s, side, el, dmg) {
   if (!k) return 0;
   const g = tepkimeGucu(s, side, k, dmg), me = active(s.players[side]), t = foe.hp - dmg;
   if (k === 'buhar') return g * 34 - foe.st.burn * 4;
-  if (k === 'arinma') return Math.min(MONSTERS[me.id].hp - me.hp, g) * 0.8 - foe.st.poison * 5;
+  if (k === 'arinma') return Math.min(maxHp(me) - me.hp, g) * 0.8 - foe.st.poison * 5;
   if (k === 'ezilme') return Math.min(t, g) + (g >= t ? 100 : 0) - (foe.st.stun ? 20 : 0);
   const yedek = k === 'karaalev' ? D.mons.filter((m, i) => i !== D.act && alive(m)).reduce((a, m) => a + Math.min(m.hp, g), 0) * 0.8 : 0;
   return Math.min(t, g) + yedek + (g >= t ? 100 : 0) - (k === 'patlama' ? foe.st.poison * 5 : foe.st.burn * 4);
@@ -29,7 +29,7 @@ const kurulum = (s, side, els) => (bilir && MONSTERS[active(s.players[side]).id]
 function ultWorth(s, side) {
   const P = s.players[side], u = MONSTERS[active(P).id].ult;
   if (u.p > 0) return true;
-  const missing = P.mons.filter(alive).reduce((a, m) => a + MONSTERS[m.id].hp - m.hp, 0);
+  const missing = P.mons.filter(alive).reduce((a, m) => a + maxHp(m) - m.hp, 0);
   return missing >= 60 || active(s.players[opp(side)]).hp > 0 && P.mons.filter(alive).length === 1;
 }
 
@@ -40,7 +40,7 @@ const matchup = (a, b) => elementCarpani(a, b) - elementCarpani(b, a);
 function moveScore(s, side, mv) {
   const P = s.players[side], D = s.players[opp(side)];
   const me = active(P), foe = active(D), fx = mv.fx || {};
-  const maxHp = MONSTERS[me.id].hp, missing = maxHp - me.hp;
+  const tamCan = maxHp(me), missing = tamCan - me.hp;
   let score = 0;
   if (mv.p > 0) {
     if (foe.koruma) return -mv.c * 3; // bu tur hasar almaz: vurmaya kut harcama
@@ -59,7 +59,7 @@ function moveScore(s, side, mv) {
     if (D.slots.some((sl) => sl.down)) score -= 6; // tuzak riski
   } else {
     if (fx.self) score += me.mods.some((x) => x.stat === fx.self.stat && x.mult > 1) ? 0 : 30;
-    if (fx.healPct) score += Math.min(missing, maxHp * fx.healPct) * 0.9 - 10;
+    if (fx.healPct) score += Math.min(missing, tamCan * fx.healPct) * 0.9 - 10;
     if (fx.stun) score += fx.stun * (40 + kurulum(s, side, ['yer']) + (bilir && foe.niyet ? 60 : 0));
   }
   return score - mv.c * 3;
@@ -70,7 +70,7 @@ const AGIR = 5;
 function cardScore(s, side, id, budget) {
   const P = s.players[side], D = s.players[opp(side)];
   const me = active(P), foe = active(D), c = CARDS[id], fx = c.fx;
-  const missing = MONSTERS[me.id].hp - me.hp;
+  const missing = maxHp(me) - me.hp;
   const cost = cardCost(s, side, id);
   if (cost > budget && !(c.c >= AGIR && cost <= P.kut)) return 0;
   const traps = P.slots.filter((sl) => sl.down).length;
@@ -96,9 +96,9 @@ function cardScore(s, side, id, budget) {
   }
   if (fx.benchDmg) for (const [i, m] of D.mons.entries()) if (i !== D.act && alive(m) && !m.koruma) v += Math.min(m.hp, fx.benchDmg) * 0.8 + (m.hp <= fx.benchDmg ? 50 : 0);
   if (fx.yikim) v += (D.slots.length - P.slots.length) * 14 + (s.field ? (s.field.owner === side ? -14 : 14) : 0);
-  if (fx.dirilt) v += 70 + (P.mons.filter(alive).length === 1 ? 25 : 0) + (me.hp < MONSTERS[me.id].hp * 0.4 ? 20 : 0) - (me.niyet ? 60 : 0) + (P.hand.some((h) => CARDS[h].fx.heal) ? 10 : -20);
+  if (fx.dirilt) v += 70 + (P.mons.filter(alive).length === 1 ? 25 : 0) + (me.hp < maxHp(me) * 0.4 ? 20 : 0) - (me.niyet ? 60 : 0) + (P.hand.some((h) => CARDS[h].fx.heal) ? 10 : -20);
   if (fx.gaugeGain) v += me.destan >= 100 ? 0 : me.destan + fx.gaugeGain >= 100 ? 30 : 15;
-  if (fx.teamHeal) { const t = P.mons.filter(alive).reduce((a, m) => a + Math.min(fx.teamHeal, MONSTERS[m.id].hp - m.hp), 0); v += t >= fx.teamHeal ? t * 0.8 : 0; }
+  if (fx.teamHeal) { const t = P.mons.filter(alive).reduce((a, m) => a + Math.min(fx.teamHeal, maxHp(m) - m.hp), 0); v += t >= fx.teamHeal ? t * 0.8 : 0; }
   if (fx.takas) return P.hand.some((h, i) => h !== 'takas' && copDegeri(s, side, i) < 9) ? 13 : 0;
   if (fx.gonder) v += (me.st.burn ? 14 : 0) + (me.st.poison ? 20 : 0) + me.mods.filter((x) => x.mult < 1).length * 10;
   if (fx.burn) v += foe.st.burn ? 0 : 16 + kurulum(s, side, ['su', 'kara']);
@@ -107,7 +107,7 @@ function cardScore(s, side, id, budget) {
   if (fx.stun) v += fx.stun * 25;
   if (fx.heal) v += me.hp === 1 ? 45 : missing >= fx.heal * 0.6 ? Math.min(missing, fx.heal) : 0;
   if (fx.cleanse) v += (me.st.burn || me.st.poison) ? 15 : 0;
-  if (fx.self) v += me.mods.some((x) => x.stat === fx.self.stat && x.mult > 1) ? 0 : (fx.self.stat === 'atk' ? 20 : (me.hp < MONSTERS[me.id].hp * 0.7 ? 14 : 4));
+  if (fx.self) v += me.mods.some((x) => x.stat === fx.self.stat && x.mult > 1) ? 0 : (fx.self.stat === 'atk' ? 20 : (me.hp < maxHp(me) * 0.7 ? 14 : 4));
   if (fx.draw) v += P.hand.length <= 4 ? 14 : 2;
   if (fx.kut) {
     // Birikimi bozma: elde ağır bir kart varsa onun oynanacağı turu bekle
@@ -136,7 +136,7 @@ export function aiReplacement(s, side) {
   let best = -1, bestV = -Infinity;
   P.mons.forEach((m, i) => {
     if (!alive(m) || i === P.act) return;
-    const v = matchup(elOf(m), elOf(foe)) * 2 + m.hp / MONSTERS[m.id].hp;
+    const v = matchup(elOf(m), elOf(foe)) * 2 + m.hp / maxHp(m);
     if (v > bestV) { bestV = v; best = i; }
   });
   return best;
@@ -156,7 +156,7 @@ export function aiNextAction(s, side, level = 'zor') {
   return secenek.length ? secenek[Math.floor(Math.random() * secenek.length)] : best;
 }
 
-const dirilisDegeri = (s, side, i) => { const m = s.players[side].mons[i]; return matchup(elOf(m), elOf(active(s.players[opp(side)]))) * 100 + MONSTERS[m.id].hp; };
+const dirilisDegeri = (s, side, i) => { const m = s.players[side].mons[i]; return matchup(elOf(m), elOf(active(s.players[opp(side)]))) * 100 + maxHp(m); };
 function optFor(s, side, hi) {
   const P = s.players[side], opt = {};
   if (needsReplace(s, side, hi)) opt.replace = Math.max(0, P.slots.findIndex((sl) => !sl.down));
@@ -217,7 +217,7 @@ function enIyi(s, side) {
 
   // Kötü eşleşmedeysek değiştirmeyi düşün
   const bad = matchup(elOf(me), elOf(foe)) < 0;
-  if ((bad || P.noAttack) && !me.niyet && P.lastSwitch < P.turns - 1 && me.hp > MONSTERS[me.id].hp * 0.35) {
+  if ((bad || P.noAttack) && !me.niyet && P.lastSwitch < P.turns - 1 && me.hp > maxHp(me) * 0.35) {
     const idx = P.mons.findIndex((m, i) => i !== P.act && alive(m) && matchup(elOf(m), elOf(foe)) > 0);
     if (idx >= 0) return { type: 'switch', idx };
   }

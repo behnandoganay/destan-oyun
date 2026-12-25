@@ -1,6 +1,8 @@
 // Ortak arayüz parçaları: kart görünümleri, modal, bildirim, ekran geçişi, animasyon hızı.
 import { ELEMENTS, MONSTERS, CARDS, TURLER, TETIK, NADIRLIK } from './data.js';
 import { canavarResmi, kartResmi, simge } from './art.js';
+import { canavarCani, canavarGucu } from './engine.js';
+import { T } from './dil.js';
 
 export const $ = (id) => document.getElementById(id);
 export const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -23,7 +25,7 @@ document.documentElement.style.setProperty('--k', k());
 
 // ---------- kart görünümleri ----------
 export const elChip = (el) => `<span class="chip el-${el}">${ELEMENTS[el].ad}</span>`;
-export const turAd = (c) => (c.tur === 'tuzak' ? `Tuzak · ${TETIK[c.fx.trigger || 'attack']}` : TURLER[c.tur]);
+export const turAd = (c) => (c.tur === 'tuzak' ? `${TURLER.tuzak} · ${TETIK[c.fx.trigger || 'attack']}` : TURLER[c.tur]);
 const parlar = (n) => (n === 'epik' || n === 'efsanevi' ? '<i class="c-folyo"></i>' : '');
 
 // cost: düellodaki gerçek bedel (element uyumu indirimi varsa yeşil gösterilir)
@@ -35,21 +37,23 @@ export function cardHtml(id, cls = '', cost = null) {
     <div class="c-art"><span class="c-rune">${c.rune}</span>${kartResmi(id)}</div>${mini ? '' : parlar(c.nadirlik)}
     ${mini ? '' : `<div class="c-alt"><div class="c-type"><span>${turAd(c)}</span><span>${NADIRLIK[c.nadirlik].ad}</span></div><div class="c-text ${c.text.length > 92 ? 'uzun' : ''}">${esc(c.text)}</div></div>`}
     <i class="c-cer"></i><div class="c-name" style="font-size:${adBoy(c.ad, mini)}cqw"><span>${esc(c.ad)}</span></div>
-    <span class="c-cost ${uyum ? 'uyum' : ''}">${uyum ? cost : c.c}</span>${uyum && !mini ? '<span class="c-uyum">Uyum indirimi</span>' : ''}
+    <span class="c-cost ${uyum ? 'uyum' : ''}">${uyum ? cost : c.c}</span>${uyum && !mini ? `<span class="c-uyum">${T('Uyum indirimi')}</span>` : ''}
   </div>`;
 }
-const degerler = (m) => `<div class="c-stats"><span>${simge('can')}${m.hp}</span><span>${simge('guc')}${m.atk}</span><span>${simge('zirh')}${m.def}</span></div>`;
+// Seviye: üç baklavadan dolu olanlar
+export const svHtml = (sv, cls = '') => (sv ? `<span class="sv ${cls}" role="img" aria-label="${T`Seviye ${sv}`}">${[1, 2, 3].map((i) => `<i class="${i <= sv ? 'on' : ''}"></i>`).join('')}</span>` : '');
+const degerler = (id, m, sv) => `<div class="c-stats"><span>${simge('can')}${canavarCani(id, sv)}</span><span>${simge('guc')}${Math.round(canavarGucu(id, sv))}</span><span>${simge('zirh')}${m.def}</span></div>`;
 // Büyük kartta resmin hangi yüksekliği görünsün (yüz ortada kalsın diye)
 const BAS = { albasti: 36, karakoncolos: 30, zumruduanka: 24, sahmeran: 20, tulpar: 22, erlik: 18 };
 // sade: seçim ekranındaki küçük görünüm (resim, ad ve değerler)
-export function monCardHtml(id, cls = '') {
+export function monCardHtml(id, cls = '', sv = 0) {
   const m = MONSTERS[id], sade = /\bsade\b/.test(cls);
   return `<div class="card mk r-${m.nadirlik} el-${m.el} ${cls}" style="--bas:${BAS[id] || 12}%">
     <div class="c-art">${canavarResmi(id, 'k')}</div>${sade ? '' : parlar(m.nadirlik)}
-    <div class="c-alt">${sade ? '' : `<div class="c-type"><span>Canavar · ${NADIRLIK[m.nadirlik].ad}</span></div>`}${degerler(m)}
-    ${sade ? '' : `<div class="c-moves">${m.moves.map((mv) => `<div><b>${esc(mv.ad)}</b><span>${mv.p ? `Güç ${mv.p}` : 'Destek'} · ${mv.c} kut</span></div>`).join('')}
-      <div class="c-ult"><b>${esc(m.ult.ad)}</b><span>Destan</span></div></div>`}</div>
-    <i class="c-cer"></i><div class="c-name"><span>${esc(m.ad)}</span></div><span class="c-el el-${m.el}">${ELEMENTS[m.el].ad}</span>
+    <div class="c-alt">${sade ? '' : `<div class="c-type"><span>${T('Canavar')} · ${NADIRLIK[m.nadirlik].ad}</span></div>`}${degerler(id, m, sv)}
+    ${sade ? '' : `<div class="c-moves">${m.moves.map((mv) => `<div><b>${esc(mv.ad)}</b><span>${mv.p ? T`Güç ${mv.p}` : T('Destek')} · ${mv.c} kut</span></div>`).join('')}
+      <div class="c-ult"><b>${esc(m.ult.ad)}</b><span>${T('Destan')}</span></div></div>`}</div>
+    <i class="c-cer"></i><div class="c-name"><span>${esc(m.ad)}</span></div><span class="c-el el-${m.el}">${ELEMENTS[m.el].ad}</span>${svHtml(sv, 'c-sv')}
   </div>`;
 }
 
@@ -82,7 +86,7 @@ export function toast(text) {
 }
 
 export function cardModal(id, extra = '') {
-  closeOn(modal(`<div class="cardview">${cardHtml(id)}</div>${extra}<div class="row"><button class="btn" data-x="close">Kapat</button></div>`));
+  closeOn(modal(`<div class="cardview">${cardHtml(id)}</div>${extra}<div class="row"><button class="btn" data-x="close">${T('Kapat')}</button></div>`));
 }
 
 // Büyük kart, parmağın altında üç boyutlu eğilir ve folyosu ışığı izler

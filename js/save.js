@@ -1,11 +1,12 @@
 // Oyuncu profili: koleksiyon, deste, akçe, istatistik.
 // Önce telefondaki yerel kayıt yüklenir; sayfa kişiye özel veritabanına bağlanabilirse
 // kayıt oraya da yazılır (başka cihazdan girince de durur). Daha yeni olan kazanır.
-import { MONSTERS, CARDS, BASLANGIC, BASLANGIC_DESTE, EKONOMI, RAKIPLER, TEPKIME } from './data.js';
+import { T } from './dil.js';
+import { MONSTERS, CARDS, BASLANGIC, BASLANGIC_DESTE, EKONOMI, RAKIPLER, TEPKIME, SEVIYE, YETENEK, YETENEK_SEVIYE } from './data.js';
 
 const ILK_CANAVARLAR = Object.keys(MONSTERS).filter((id) => !MONSTERS[id].kilit);
 
-const SURUM = 8; // kart kuralları değişince artar; eski kayıtlar `gecir` ile bir kez uyarlanır
+const SURUM = 9; // kart kuralları değişince artar; eski kayıtlar `gecir` ile bir kez uyarlanır
 const KEY = 'destan.profil.v1';
 const S = { prof: null, db: null, uid: null, bulut: false, timer: null, yaziliyor: false, bekleyen: false };
 
@@ -18,6 +19,7 @@ export function yeniProfil() {
     yeni: [], // paketten yeni gelen, henüz destede bakılmamış kartlar
     canavarlar: [...ILK_CANAVARLAR], // sahip olunan canavarlar (yolculukta yenileri açılır)
     harita: { yenilen: [] }, // yenilen rakiplerin kimlikleri
+    gelisim: {}, // canavar gelişimi: { canavar: { x: puan, y: seçilen yetenek (0/1) ya da null } }
     defter: {}, // keşfedilen element tepkimeleri: { tepkime: kaç kez görüldü }
   };
 }
@@ -33,21 +35,30 @@ function gecerli(p) {
   q.canavarlar = [...new Set([...ILK_CANAVARLAR, ...(q.canavarlar || [])])].filter((id) => MONSTERS[id]);
   q.defter = Object.fromEntries(Object.entries(q.defter || {}).filter(([k, n]) => TEPKIME[k] && n > 0));
   q.harita = { yenilen: (q.harita?.yenilen || []).filter((id) => RAKIPLER.some((r) => r.id === id)) };
-  if (!(q.surum >= SURUM)) gecir(q);
+  q.gelisim = Object.fromEntries(Object.entries(q.gelisim || {}).filter(([id, g]) => MONSTERS[id] && g).map(([id, g]) => [id, { x: Math.max(0, Math.floor(Number(g.x) || 0)), y: YETENEK[id][g.y] && g.x >= SEVIYE.esik[YETENEK_SEVIYE - 1] ? Number(g.y) : null }]));
+  if (!(q.surum >= 8)) gecir8(q);
+  if (!(q.surum >= SURUM)) gecir9(q);
   return q;
 }
 // 0.8: desteler 20 karttan 30'a çıktı. Yeni başlangıç koleksiyonunun eksikleri ve kazanılmış ödül kartları hediye edilir,
 // deste 30'a tamamlanır, yeni kartları tanımak için birkaç paket verilir.
-function gecir(q) {
+function gecir8(q) {
   const ver = (id, n) => { if ((q.kol[id] || 0) >= n) return; if (!q.kol[id] && !q.yeni.includes(id)) q.yeni.push(id); q.kol[id] = n; };
   for (const [id, n] of Object.entries(BASLANGIC)) ver(id, n);
   for (const R of RAKIPLER) if (R.odul.kart && q.harita.yenilen.includes(R.id)) ver(R.odul.kart, 1);
   q.bedava = (q.bedava || 0) + EKONOMI.guncellemePaket;
-  q.surum = SURUM;
+  q.surum = 8;
   // Önce hazır destenin kartlarıyla, yetmezse koleksiyonun ucuz kartlarıyla tamamla
   const d = q.deste.kartlar; let n = desteSayisi(q);
   for (let tur = 1; tur <= 3 && n < EKONOMI.desteBoyu; tur++) for (const [id, k] of Object.entries(BASLANGIC_DESTE)) if (n < EKONOMI.desteBoyu && tur <= k && (d[id] || 0) < tur) { d[id] = (d[id] || 0) + 1; n++; }
   otomatikDoldur(q, false);
+}
+// 0.9: canavar seviyeleri geldi. Eski düellolar boşa gitmesin: takımdakiler yetenek seçmeye bir zafer kala,
+// öteki canavarlar ilk seviyeye bir adım kala başlar.
+function gecir9(q) {
+  const puan = q.ist.zafer * SEVIYE.zafer + q.ist.yenilgi * SEVIYE.yenilgi, [a, b] = SEVIYE.esik;
+  for (const id of q.canavarlar) if (!q.gelisim[id] && puan) q.gelisim[id] = { x: Math.min(puan, q.deste.takim.includes(id) ? b - SEVIYE.zafer : a - SEVIYE.yenilgi), y: null };
+  q.surum = SURUM;
 }
 
 const timeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
@@ -121,13 +132,13 @@ export const desteSayisi = (p) => Object.values(p.deste.kartlar).reduce((a, n) =
 export function desteHatalari(p) {
   const h = [];
   const t = p.deste.takim;
-  if (t.length !== 3 || new Set(t).size !== 3) h.push('Takımda 3 farklı canavar olmalı.');
-  if (t.some((id) => !p.canavarlar.includes(id))) h.push('Takımda henüz kazanmadığın bir canavar var.');
+  if (t.length !== 3 || new Set(t).size !== 3) h.push(T('Takımda 3 farklı canavar olmalı.'));
+  if (t.some((id) => !p.canavarlar.includes(id))) h.push(T('Takımda henüz kazanmadığın bir canavar var.'));
   const n = desteSayisi(p);
-  if (n !== EKONOMI.desteBoyu) h.push(`Destede ${EKONOMI.desteBoyu} kart olmalı (şu an ${n}).`);
+  if (n !== EKONOMI.desteBoyu) h.push(T`Destede ${EKONOMI.desteBoyu} kart olmalı (şu an ${n}).`);
   for (const [id, c] of Object.entries(p.deste.kartlar)) {
-    if (c > (p.kol[id] || 0)) h.push(`${CARDS[id].ad}: sende ${p.kol[id] || 0} tane var.`);
-    if (c > kopyaSiniri(id)) h.push(`${CARDS[id].ad}: en fazla ${kopyaSiniri(id)} kopya.`);
+    if (c > (p.kol[id] || 0)) h.push(T`${CARDS[id].ad}: sende ${p.kol[id] || 0} tane var.`);
+    if (c > kopyaSiniri(id)) h.push(T`${CARDS[id].ad}: en fazla ${kopyaSiniri(id)} kopya.`);
   }
   return h;
 }
@@ -189,6 +200,44 @@ export function otomatikDoldur(p, yaz = true) {
     n--;
   }
   if (yaz) kaydet();
+}
+
+// ---------- canavar gelişimi ----------
+export const gelisim = (p, id) => p.gelisim[id] || { x: 0, y: null };
+export const seviyeBul = (x) => SEVIYE.esik.filter((e) => x >= e).length;
+export const seviye = (p, id) => seviyeBul(gelisim(p, id).x);
+// Yetenek seçme hakkı doğmuş ama henüz seçilmemiş mi?
+export const secimBekliyor = (p, id) => seviye(p, id) >= YETENEK_SEVIYE && gelisim(p, id).y == null;
+// Bir sonraki seviyeye giden yol: { sv, var, gerek } (son seviyede gerek 0)
+export function ilerleme(p, id) {
+  const { x } = gelisim(p, id), sv = seviyeBul(x), alt = SEVIYE.esik[sv - 1] || 0, ust = SEVIYE.esik[sv];
+  return { sv, var: ust ? x - alt : 0, gerek: ust ? ust - alt : 0 };
+}
+// Düello takımı: motorun beklediği { id, sv, yt }
+export const takimKur = (p, takim) => takim.map((id) => ({ id, sv: seviye(p, id), yt: seviye(p, id) >= YETENEK_SEVIYE ? gelisim(p, id).y : null }));
+// Yenilmiş rakibin canavarları, oyuncunun şu anki takımının ortalama seviyesine kadar büyür
+export function rakipSeviyesi(p, R) {
+  if (!p.harita.yenilen.includes(R.id)) return R.sv || 0;
+  return Math.max(R.sv || 0, Math.floor(p.deste.takim.reduce((t, id) => t + seviye(p, id), 0) / p.deste.takim.length));
+}
+export function rakipTakimi(p, R) {
+  const sv = rakipSeviyesi(p, R);
+  return R.takim.map((id) => ({ id, sv, yt: sv >= YETENEK_SEVIYE ? Math.floor(Math.random() * 2) : null }));
+}
+// Düello sonunda takıma puan yazar: [{ id, once, sonra, atladi }]
+export function puanVer(p, takim, won) {
+  return takim.map((id) => {
+    const g = (p.gelisim[id] ||= { x: 0, y: null }), once = g.x;
+    g.x = Math.min(SEVIYE.esik.at(-1), g.x + (won ? SEVIYE.zafer : SEVIYE.yenilgi));
+    return { id, once, sonra: g.x, atladi: seviyeBul(g.x) > seviyeBul(once) ? seviyeBul(g.x) : 0 };
+  });
+}
+// Yetenek seçer; ilk seçim bedava, değiştirmek akçe ister. Başarısızsa false.
+export function yetenekSec(p, id, y) {
+  if (seviye(p, id) < YETENEK_SEVIYE || !YETENEK[id][y]) return false;
+  const g = p.gelisim[id]; if (g.y === y) return true;
+  if (g.y != null) { if (p.akce < SEVIYE.degistir) return false; p.akce -= SEVIYE.degistir; }
+  g.y = y; kaydet(); return true;
 }
 
 // ---------- yolculuk ----------

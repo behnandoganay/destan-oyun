@@ -1,5 +1,6 @@
 // Ara sahneler: canlı başlık, açılış filmi, düello girişleri, destan hamleleri, ikinci aşama, final, paket ekranı.
 // Hepsi sahne motorunun saatiyle akar; "Geç" düğmesi saati hızlandırıp ekranı karartır.
+import { T } from './dil.js';
 import { MONSTERS } from './data.js';
 import { $, esc, k, wait } from './common.js';
 import {
@@ -212,7 +213,7 @@ async function karsilasma(R, ben, ms) {
   const k1 = levha({ doku: d1, x: a[0] - 3.4, y: a[1], z: 0, w: h1 * 760 / 1064, h: h1, ax: q1.p[0], ay: q1.p[1], kes: [...kes, -1], yan: 0.14, renk: [1.06, 1.06, 1.08] }), k2 = levha({ doku: d2, x: b[0] + 3.4, y: b[1], z: 0, w: h2 * (bos ? 760 / 1064 : 700 / 980), h: h2, ax: q2.p[0], ay: q2.p[1], cevir: -1, kes: [...kes, 1], yan: 0.14, renk: [1.1, 1.06, 1.04] });
   const c0 = yer(-0.05, 0.313, 0.05), c1 = yer(1.05, 0.687, 0.05), t0 = S.t, sure = (ms + 900) / 1000; serit({ omur: sure, tip: 0, renk: [1, 0.95, 0.85], zSira: 0.2, en: 0.085, yol: (t) => { const u = Math.min(1, t / 0.14); return [0, 0.5, 1].map((v) => [lerp(c0[0], c1[0], u * v), lerp(c0[1], c1[1], u * v), 0.05, 1]); } });
   her(() => { const u = Math.random(), p = [lerp(c0[0], c1[0], u), lerp(c0[1], c1[1], u), 0.1], y = Math.random() < 0.5; kareBasi(() => parca({ n: 1, p, yay: [0.3, 0.08, 0.02], v: [y ? 0.9 : -0.9, y ? -0.5 : 0.7, 0], vr: [0.6, 0.6, 0], omur: [0.4, 0.9], boy: [0.1, 0.02], renk: y ? [c.a, c.r] : [[1, 0.95, 0.75], karis(rk, [1, 1, 1], 0.35)], hucre: H8.kivilcim, sur: 0.8 })); return S.t - t0 < sure - 0.2; });
-  if (S.atla < 2) { const y = $('snYazi'); y.className = 'sn-yazi karsi'; y.style.setProperty('--ms', `${Math.round((ms + 500) * k())}ms`); y.innerHTML = `<div class="ks-ust"><b>${esc(R.ad)}</b><small>${esc(R.unvan)}</small></div><div class="ks-alt"><b>${esc(m.ad)}</b><small>${esc(m.unvan || 'Baş canavarın')}</small></div><div class="ks-orta">VS</div>`; }
+  if (S.atla < 2) { const y = $('snYazi'); y.className = 'sn-yazi karsi'; y.style.setProperty('--ms', `${Math.round((ms + 500) * k())}ms`); y.innerHTML = `<div class="ks-ust"><b>${esc(R.ad)}</b><small>${esc(R.unvan)}</small></div><div class="ks-alt"><b>${esc(m.ad)}</b><small>${esc(m.unvan || T('Baş canavarın'))}</small></div><div class="ks-orta">VS</div>`; }
   ses('davul', { guc: 1.2 }); sars(0.45); await tw(k1, { x: a[0] }, 220, 'o5'); tw(k1, { x: a[0] + 0.18, w: k1.w * 1.05, h: h1 * 1.05 }, ms + 400, 'dz'); ses('davul', { guc: 1.3 }); sars(0.6); await tw(k2, { x: b[0] }, 220, 'o5'); tw(k2, { x: b[0] - 0.18, w: k2.w * 1.05, h: h2 * 1.05 }, ms + 200, 'dz');
   await bekle(200); gozler(k1, q1.g, karis(c.r, c.a, 0.3), 0.5); if (bos) gozler(k2, q2.g, [1, 0.14, 0.05], 0.55); ses('goz'); sars(0.3); await bekle(ms - 340);
   // iki yan açılır, arena görünür
@@ -222,7 +223,7 @@ async function karsilasma(R, ben, ms) {
 // Erlik'in sarayı: karanlıkta meşaleler tutuşur, taht belirir, gözler yanar
 async function bossGiris(R) {
   kamKur({ x: 0.1, y: 1.9, z: 5.2, zoom: 1.12, sin: 1 }); S.los = 0.97; S.losRenk = [0.03, 0.005, 0.01]; S.son.karart = 1; S.son.bant = 0.22; await portre('erlik').soz;
-  karart(0, 900); ses('gurultu'); yazi('Yerin yedi kat altı...', 2600); tw(S.kam, { zoom: 1.24, y: 1.75 }, 6200, 'dz'); await bekle(1500);
+  karart(0, 900); ses('gurultu'); yazi(T('Yerin yedi kat altı...'), 2600); tw(S.kam, { zoom: 1.24, y: 1.75 }, 6200, 'dz'); await bekle(1500);
   const mes = [[-1.55, -4.6], [1.8, -2.5], [-2.35, -3.4], [2.6, -4.8]];
   for (const [i, [x, z]] of mes.entries()) {
     const y = yerY(z) + 1.15; ses('alev', { guc: 0.6 + i * 0.1 }); parla([x, y, z + 0.1], EL.od.a, 1.6, 420); isik(x, y, z + 0.5, EL.od.r, 2.4, 1.9, 1.6); parca({ n: 5, p: [x, y + 0.2, z], yay: [0.12, 0.1, 0.02], omur: [0.7, 1.1], boy: [0.9, 1.3], renk: [[1, 1, 1], [1, 0.8, 0.7]], kare: 64, ek: 0.75 }); korlar([x, y, z], { n: 16 }); tw(S, { los: 0.97 - (i + 1) * 0.09 }, 260); await bekle(330);
@@ -434,22 +435,22 @@ function golgeDoku() {
 }
 // Erlik'in sonu: ruhlar özgür kalır, bozkıra gün doğar
 export async function final(takim = []) {
-  if (!S.var || S.sade) { const s = $('sinema'); s.hidden = false; yazi('Bozkıra yeniden gün doğdu.', 2400); await wait(2400); s.hidden = true; yazi(''); return; }
+  if (!S.var || S.sade) { const s = $('sinema'); s.hidden = false; yazi(T('Bozkıra yeniden gün doğdu.'), 2400); await wait(2400); s.hidden = true; yazi(''); return; }
   const c = EL.altin, q = SAHNE.erlik; ses('gurultu');
   await oynat(async () => {
     await tw(S, { los: 1 }, 700); await Promise.all([enCok(portre('erlik').soz, 900), enCok(arenaYukle(ARENA.safak), 6000)]); S.kat = 1; S.los = 0; kamKur(); S.son.bant = 0.16; arka({ tip: 4, r1: [0.5, 0.05, 0.03], r2: [1, 0.35, 0.08], r3: [0.03, 0, 0.01], hiz: 1.3 }); S.son.karart = 1; karart(0, 600);
     const p = yer(0.5, 0.38), h = boyY(1.05), l = levha({ doku: portre('erlik'), x: p[0], y: p[1], z: 0, w: h * 760 / 1064, h, ax: q.p[0], ay: q.p[1], renk: [0.9, 0.7, 0.66], koz: [1, 0.5, 0.15, 0] }), L = gozler(l, q.g, [1, 0.2, 0.08], 0.5); her((t) => { l.don = Math.sin(t * 31) * 0.004 * Math.min(3, t); return true; }, 4.4);
-    yazi('Erlik Han’ın tahtı yıkıldı,', 2300); ses('kukreme_erlik', { hiz: 0.75 }); sars(0.6); await bekle(1500); L.forEach((g) => tw(g, { buy: 0 }, 900));
+    yazi(T('Erlik Han’ın tahtı yıkıldı,'), 2300); ses('kukreme_erlik', { hiz: 0.75 }); sars(0.6); await bekle(1500); L.forEach((g) => tw(g, { buy: 0 }, 900));
     // külden savruluş ve özgür kalan ruhlar
     ses('kul'); tw(l, { koz: [1, 0.55, 0.18, 1.02] }, 2700, 'dz'); kaynak({ hiz: 130, p: [p[0], p[1] - 0.2, 0.1], yay: [0.9, 1.5, 0.05], v: [0.5, 0.9, 0], vr: [0.5, 0.6, 0], omur: [1, 2.4], boy: [0.09, 0.02], renk: [c.a, [1, 0.3, 0.08]], hucre: H8.kor, girdap: 1.6 }, 2.6);
-    await bekle(800); yazi('tutsak ruhlar göğe karıştı.', 2500); ses('koro'); kaynak({ hiz: 20, p: [p[0], p[1] - 1.4, 0.1], yay: [1.1, 0.5, 0.2], v: [0, 1.9, 0], vr: [0.5, 0.6, 0], omur: [1.6, 2.6], boy: [0.55, 0.75], renk: [[0.95, 1, 0.95], [0.5, 1, 0.8]], hucre: H8.ruh, girdap: 1.7, alfa: 0.85 }, 2.6); if (S.arka) tw(S.arka, { r1: [0.5, 0.36, 0.14], r2: [1, 0.9, 0.55], r3: [0.2, 0.12, 0.04] }, 2200, 'io');
+    await bekle(800); yazi(T('tutsak ruhlar göğe karıştı.'), 2500); ses('koro'); kaynak({ hiz: 20, p: [p[0], p[1] - 1.4, 0.1], yay: [1.1, 0.5, 0.2], v: [0, 1.9, 0], vr: [0.5, 0.6, 0], omur: [1.6, 2.6], boy: [0.55, 0.75], renk: [[0.95, 1, 0.95], [0.5, 1, 0.8]], hucre: H8.ruh, girdap: 1.7, alfa: 0.85 }, 2.6); if (S.arka) tw(S.arka, { r1: [0.5, 0.36, 0.14], r2: [1, 0.9, 0.55], r3: [0.2, 0.12, 0.04] }, 2200, 'io');
     await bekle(1300); for (let i = 0; i < 7; i++) { const x = p[0] + (i - 3) * 0.42; serit({ omur: 1.9, tip: 0, renk: [1, 0.86, 0.5], en: (v) => 0.1 + v * 0.3, alfa: (u) => 0.75 * Math.sin(Math.PI * Math.min(1, u)), t0: S.t + i * 0.09, yol: [[x * 0.4, p[1] - 3, 0.2, 1], [x * 2.2, p[1] + 3.4, 0.2, 0.3]] }); } await bekle(900); tw(S.son, { huzme: 0.9 }, 500); await tw(S.son, { flas: [1, 0.95, 0.8, 1] }, 620, 'i2');
     // şafak
     sahneBosalt(); S.son.flas = [1, 0.95, 0.8, 1]; S.son.bant = 0.16; await arenaKoy(ARENA.safak, 0); kamKur({ y: 2.3, z: 6.2, zoom: 1.2, oy: 10 }); muzik('zafer'); tw(S.son, { flas: [1, 0.95, 0.8, 0] }, 1500, 'o2'); tw(S.kam, { y: 1.7, z: 5.2, zoom: 0.98, oy: 58 }, 6800, 'io'); const gl = golgeDoku();
-    const T = takim.filter((id) => MONSTERS[id]); await enCok(Promise.all(T.map(kuklaYukle)), 1500);
-    const D3 = [[0, 0.4, 1.12], [-0.92, -1.5, 1.05], [1, -1.9, 1.05]]; T.slice(0, 3).forEach((id, i) => { const b = kuklaHazirla(id), [x, z, o] = D3[i], w = b.bekle.gen * b.olc * o; levha({ doku: b.bekle.d, x, y: yerY(z) - 0.25 + b.ucus, z, w, h: w, ax: b.bekle.ax, ay: b.bekle.ay, cevir: x > 0.5 ? -1 : 1, renk: [1.1, 0.95, 0.8], isikli: 0.4 }); dekal({ doku: gl, x, z: z - 0.02, boy: w * 0.95, ek: 0, renk: [0.1, 0.05, 0.03], alfa: 0.62 }); });
+    const ekip = takim.filter((id) => MONSTERS[id]); await enCok(Promise.all(ekip.map(kuklaYukle)), 1500);
+    const D3 = [[0, 0.4, 1.12], [-0.92, -1.5, 1.05], [1, -1.9, 1.05]]; ekip.slice(0, 3).forEach((id, i) => { const b = kuklaHazirla(id), [x, z, o] = D3[i], w = b.bekle.gen * b.olc * o; levha({ doku: b.bekle.d, x, y: yerY(z) - 0.25 + b.ucus, z, w, h: w, ax: b.bekle.ax, ay: b.bekle.ay, cevir: x > 0.5 ? -1 : 1, renk: [1.1, 0.95, 0.8], isikli: 0.4 }); dekal({ doku: gl, x, z: z - 0.02, boy: w * 0.95, ek: 0, renk: [0.1, 0.05, 0.03], alfa: 0.62 }); });
     kaynak({ hiz: 14, p: [-2, 1.6, 0], yay: [1.6, 1.4, 2], v: [0.9, -0.12, 0], vr: [0.3, 0.2, 0], omur: [3, 5], boy: [0.1, 0.09], renk: [[1, 0.8, 0.45], [1, 0.6, 0.35]], hucre: H8.petal, ek: 0.1, girdap: 1, don: [0, 6], vdon: [-3, 3] }); kaynak({ hiz: 16, p: [0, 0.8, 0], yay: [2, 1.4, 2], v: [0.2, 0.2, 0], omur: [3, 5], boy: [0.06, 0.02], renk: [[1, 0.95, 0.75], [1, 0.8, 0.45]], hucre: H8.isik, girdap: 0.6 });
-    await bekle(900); yazi('Bozkıra yeniden gün doğdu.', 2700, { ust: true }); await bekle(2700); ses('zafer_gong'); yazi(`<b class="sn-ad buyuk">Destan tamamlandı</b><i class="sn-cizgi"></i><small>Kopuzlar artık senin adını çalacak</small>`, 3600, { ust: true }); parca({ n: 50, p: [0, 1.6, 0.4], yay: [1.1, 0.4, 0.1], sac: [0.6, 2.4], omur: [1, 2.2], boy: [0.14, 0.03], renk: [c.a, c.r], hucre: H8.yildiz, sur: 1.2 }); await bekle(3300); tw(S.son, { bant: 0 }, 400);
+    await bekle(900); yazi(T('Bozkıra yeniden gün doğdu.'), 2700, { ust: true }); await bekle(2700); ses('zafer_gong'); yazi(`<b class="sn-ad buyuk">${T('Destan tamamlandı')}</b><i class="sn-cizgi"></i><small>${T('Kopuzlar artık senin adını çalacak')}</small>`, 3600, { ust: true }); parca({ n: 50, p: [0, 1.6, 0.4], yay: [1.1, 0.4, 0.1], sac: [0.6, 2.4], omur: [1, 2.2], boy: [0.14, 0.03], renk: [c.a, c.r], hucre: H8.yildiz, sur: 1.2 }); await bekle(3300); tw(S.son, { bant: 0 }, 400);
   });
   if (S.arena?.ad !== 'safak') { sahneBosalt(); await enCok(arenaKoy(ARENA.safak, 0), 3000); }
 }
@@ -465,7 +466,7 @@ export async function acilis() {
   sahne = 'acilis'; const bu = ++sira; baslat(); sahneBosalt(); S.son.karart = 1; const kartlar = Object.keys(MONSTERS);
   await yukleGoster([temelHazir(), sesHazirla('acilis', 'menu'), doku(`${G}ui/sirt.webp`).soz, arenaYukle(ARENA.baslik), doku(`${G}arena/b_kaya.webp`).soz, kuklaYukle('gokboru'), kuklaUlu().saldir.d.soz, kuklaYukle('erlik'), doku(`${G}arena/e_agac.webp`).soz, doku(`${G}arena/e_el.webp`).soz, ...Object.keys(SAHNE).map((id) => portre(id).soz), ...kartlar.map((id) => resimYukle(`${G}canavar/${id}_k.webp`)), resimYukle(`${G}ui/logo.webp`), document.fonts?.load?.('700 24px "Alegreya SC"')], 'Destan Kartları');
   if (bu !== sira) return;
-  if (S.sade) { kamKur(); await arenaKoy(ARENA.baslik, 0); kurtKoy(); karart(0, 600); await oynat(async () => { for (const t of ['Üstte mavi gök, altta yağız yer kılındığında, ikisinin arasında insanoğlu kılınmış.', 'Kamlar, destanların ruhlarını kartlara mühürledi.', 'Ama yerin yedi kat altında Erlik Han uyandı.']) { yazi(t, 5200); await bekle(5200); } }); bitir_(); sahne = null; return; }
+  if (S.sade) { kamKur(); await arenaKoy(ARENA.baslik, 0); kurtKoy(); karart(0, 600); await oynat(async () => { for (const t of ['Üstte mavi gök, altta yağız yer kılındığında, ikisinin arasında insanoğlu kılınmış.', 'Kamlar, destanların ruhlarını kartlara mühürledi.', 'Ama yerin yedi kat altında Erlik Han uyandı.']) { yazi(T(t), 5200); await bekle(5200); } }); bitir_(); sahne = null; return; }
   const yuz = (await Promise.all(kartlar.map(kartYuzu))).map(dokuTuval); if (bu !== sira) return yuz.forEach((d) => d.sil());
   const hiz = S.k; S.k = () => FILM_HIZ; // müzik bu tempoya göre yazıldı
   if (!dokunulduMu()) await kapi();
@@ -490,7 +491,7 @@ async function kapi() {
   tw(kr, { alfa: 1 }, 700, 'o'); tw(dis, { alfa: 0.6 }, 1400, 'o'); tw(hl, { alfa: 0.55 }, 1400, 'o'); const acik = { v: 1 };
   her(() => { const t = S.t - t0; if (!acik.v) return false; dis.don = t * 0.16; kr.y = o[1] + Math.sin(t * 1.5) * 0.035; kr.don = Math.sin(t * 0.8) * 0.018; kr.cevir = 0.985 + 0.015 * Math.cos(t * 1.1); hl.w = h * (1.7 + 0.12 * Math.sin(t * 2.2)); return true; }, 1e6);
   const ky = kaynak({ hiz: 16, p: [o[0], o[1] - 0.6, 0.1], yay: [1.1, 1.2, 0.4], v: [0, 0.35, 0], vr: [0.14, 0.14, 0], omur: [1.8, 3.6], boy: [0.07, 0.02], renk: [[1, 0.94, 0.7], c.r], hucre: H8.isik, girdap: 0.6 }, 1e6);
-  const s = $('sinema'), y = $('snYazi'); s.className = 'kisa'; s.hidden = false; $('snGec').hidden = true; y.className = 'sn-yazi kapi'; y.innerHTML = '<button type="button" class="btn main">Destanı aç</button><small>Ses açıkken çok daha güzel</small>'; 
+  const s = $('sinema'), y = $('snYazi'); s.className = 'kisa'; s.hidden = false; $('snGec').hidden = true; y.className = 'sn-yazi kapi'; y.innerHTML = `<button type="button" class="btn main">${T('Destanı aç')}</button><small>${T('Ses açıkken çok daha güzel')}</small>`; 
   await new Promise((r) => { s.onclick = r; addEventListener('keydown', r, { once: true }); }); s.onclick = null; y.innerHTML = ''; ses('davul', { guc: 1.2 }); bekle(260).then(() => ses('paket', { guc: 0.7 }));
   acik.v = 0; ky?.(); tamgaSac(o, c); tw(S.arka, { hiz: 5 }, 600, 'i2'); tw(dis, { w: h * 3, h: h * 3, don: dis.don + 1.4, alfa: 1 }, 760, 'i2'); tw(kr, { w: kr.w * 1.9, h: kr.h * 1.9 }, 760, 'i2'); tw(hl, { w: h * 5, h: h * 5, alfa: 1 }, 760, 'i2'); sars(0.4); await bekle(420); await tw(S.son, { flas: [1, 0.93, 0.7, 1] }, 340, 'i2');
   sahneBosalt(); S.son.karart = 1; S.son.flas = [1, 0.93, 0.7, 1]; await tw(S.son, { flas: [0.5, 0.2, 0.05, 0] }, 420, 'o2');
@@ -499,17 +500,17 @@ const tamgaSac = (p, c) => parca({ n: 26, p, yay: [0.3, 0.45, 0.05], sac: [0.6, 
 // Samanyolu'ndan aşağı, dolunayın önünde uluyan kurda
 async function sGok() {
   kamKur(); await arenaKoy(ARENA.baslik, 0); const a = kurtKoy(); kamKur({ zoom: 2.05, oy: boyut().H * 0.52, x: -0.1 }); S.son.bant = 0.16; karart(0, 1800); ses('ruzgar', { guc: 0.6 });
-  bekle(500).then(() => yazi('Üstte mavi gök,<br>altta yağız yer kılındığında', 3700)); await bekle(700); tw(S.kam, { zoom: 1.06, oy: 0, x: 0 }, 6900, 'io'); await bekle(3700);
-  yazi('ikisinin arasında<br>insanoğlu kılınmış.', 3300); await bekle(2300); ulu(a, 2300); await bekle(700); sars(0.25); tw(S.kam, { zoom: 1.5, ox: -26, oy: -70 }, 2300, 'i2'); await bekle(1500); await tw(S.son, { flas: [0.75, 0.95, 1, 0.9] }, 620, 'i2');
+  bekle(500).then(() => yazi(T('Üstte mavi gök,<br>altta yağız yer kılındığında'), 3700)); await bekle(700); tw(S.kam, { zoom: 1.06, oy: 0, x: 0 }, 6900, 'io'); await bekle(3700);
+  yazi(T('ikisinin arasında<br>insanoğlu kılınmış.'), 3300); await bekle(2300); ulu(a, 2300); await bekle(700); sars(0.25); tw(S.kam, { zoom: 1.5, ox: -26, oy: -70 }, 2300, 'i2'); await bekle(1500); await tw(S.son, { flas: [0.75, 0.95, 1, 0.9] }, 620, 'i2');
 }
 // Hayat ağacının çevresinde dönen mühürlü kartlar
-async function sAgac(T) {
+async function sAgac(yuzler) {
   sahneBosalt(); S.son.bant = 0.16; S.son.flas = [0.75, 0.95, 1, 0.9]; kamKur({ zoom: 1.3, oy: 60 }); arka({ tip: 6, r1: [0.03, 0.24, 0.3], r2: [0.3, 1, 0.75], r3: [0.005, 0.02, 0.06] }); tw(S.son, { flas: [0.75, 0.95, 1, 0] }, 900, 'o2'); tw(S.kam, { zoom: 1, oy: 0 }, 3300, 'io');
   const tb = yer(0.5, 0.74, -1.6), g = levha({ doku: doku(`${G}arena/e_agac.webp`), x: tb[0], y: tb[1], z: -1.6, w: 1.2, h: 1.2, ay: 0.93, renk: [1.1, 1.1, 1], sal: 0.03 }), hl = kare(0, { x: tb[0], y: tb[1] + 1.8, z: -1.7, w: 1, h: 1, renk: [0.35, 1, 0.6], alfa: 0.7 }); tw(g, { w: 3.7, h: 3.7 }, 1900, 'o'); tw(hl, { w: 7, h: 7 }, 2000, 'o'); ses('koro', { guc: 0.7 });
   kaynak({ hiz: 34, p: [tb[0], tb[1] + 1.6, -1.2], yay: [1.7, 1.5, 1], v: [0, 0.28, 0], vr: [0.2, 0.2, 0], omur: [1.6, 3.4], boy: [0.07, 0.02], renk: [[1, 1, 0.75], [0.45, 1, 0.6]], hucre: H8.isik, girdap: 0.8 }); kaynak({ hiz: 7, p: [tb[0], tb[1] + 2.6, -1.2], yay: [1.6, 0.6, 1], v: [0.1, -0.4, 0], vr: [0.2, 0.1, 0], omur: [2.4, 4], boy: [0.12, 0.11], renk: [[0.8, 1, 0.5], [0.5, 0.9, 0.4]], hucre: H8.yaprak, ek: 0.1, girdap: 1, don: [0, 6], vdon: [-3, 3] });
-  const n = T.length, K = T.map((d) => levha({ doku: d, x: 0, y: -6, z: -1.6, w: 0.01, h: 0.01, alfa: 0 })), o = { r: 0.2, b: 0 }; bekle(500).then(() => { tw(o, { r: 1.32, b: 1 }, 1400, 'o'); }); const t0 = S.t;
+  const n = yuzler.length, K = yuzler.map((d) => levha({ doku: d, x: 0, y: -6, z: -1.6, w: 0.01, h: 0.01, alfa: 0 })), o = { r: 0.2, b: 0 }; bekle(500).then(() => { tw(o, { r: 1.32, b: 1 }, 1400, 'o'); }); const t0 = S.t;
   her(() => { const t = S.t - t0; K.forEach((l, i) => { const an = (i / n) * 6.283 + t * 0.95, s = Math.sin(an), cz = -1.6 + s * 1.25 * o.r, is = 0.72 + 0.4 * (s * 0.5 + 0.5); l.x = tb[0] + Math.cos(an) * o.r; l.z = cz; l.y = tb[1] + 1.45 + Math.sin(an * 2 + i) * 0.14 + (i % 2 ? 0.28 : -0.12); l.w = 0.62 * o.b; l.h = 0.866 * o.b; l.cevir = Math.max(0.08, 0.62 + 0.38 * Math.abs(Math.cos(an + t * 1.7 + i))); l.alfa = Math.min(1, o.b * 1.4); l.renk = [is, is, is + 0.02]; }); return true; });
-  await bekle(600); yazi('Kamlar, destanların ruhlarını<br>kartlara mühürledi:', 3000); await bekle(2560); ses('isik', { guc: 0.7 }); tw(S.kam, { zoom: 2.1, oy: 120 }, 470, 'i2'); await tw(S.son, { flas: [0.8, 0.95, 1, 0.85] }, 450, 'i2');
+  await bekle(600); yazi(T('Kamlar, destanların ruhlarını<br>kartlara mühürledi:'), 3000); await bekle(2560); ses('isik', { guc: 0.7 }); tw(S.kam, { zoom: 2.1, oy: 120 }, 470, 'i2'); await tw(S.son, { flas: [0.8, 0.95, 1, 0.85] }, 450, 'i2');
 }
 // Bir ruhun mühürlenmesi: dev ruh belirir, tamga çemberine çekilir; kart dönünce canavar karttadır
 const MUHUR = [['gokboru', 'yol gösteren<br>Gökbörü’yü,'], ['albasti', 'gecelerin kâbusu<br>Albastı’yı,'], ['karakoncolos', 'zemheri devi<br>Karakoncolos’u...']];
@@ -517,7 +518,7 @@ async function sMuhur([id, soz], yuz, son) {
   const q = SAHNE[id], m = MONSTERS[id], c = EL[m.el], yon = id === 'albasti' ? -1 : 1, sirt = doku(`${G}ui/sirt.webp`);
   sahneBosalt(); S.son.bant = 0.16; kamKur({ zoom: 1.1 }); tw(S.kam, { zoom: 1 }, 3500, 'o'); arka({ ...q.arka, hiz: 0.8 }); S.son.flas = [...c.a, 0.7]; tw(S.son, { flas: [...c.a, 0] }, 460, 'o2');
   const p = yer(0.5, 0.34), kp = yer(0.5, 0.45), h = boyY(q.p[2] * 0.94), ch = boyY(0.4), l = levha({ doku: portre(id), x: p[0] - yon * 0.35, y: p[1], z: -0.3, w: h * 760 / 1064, h, ax: q.p[0], ay: q.p[1], cevir: yon, alfa: 0, ek: 0.3, renk: karis([1, 1, 1], c.a, 0.35) });
-  tw(l, { alfa: 0.95, x: p[0] }, 620, 'o'); unsur(m.el, id, yon); gozler(l, q.g, karis(c.r, c.a, 0.3), 0.42); yazi(soz, 3150); ses(`kukreme_${id}`, { guc: 0.55, hiz: 0.9 }); sars(0.2);
+  tw(l, { alfa: 0.95, x: p[0] }, 620, 'o'); unsur(m.el, id, yon); gozler(l, q.g, karis(c.r, c.a, 0.3), 0.42); yazi(T(soz), 3150); ses(`kukreme_${id}`, { guc: 0.55, hiz: 0.9 }); sars(0.2);
   await bekle(980);
   const dis = levha({ doku: X('cember'), x: kp[0], y: kp[1], z: 0, w: ch * 0.5, h: ch * 0.5, ek: 1, renk: c.r, alfa: 0 }), ic = levha({ doku: X('cember'), x: kp[0], y: kp[1], z: 0.02, w: ch * 0.3, h: ch * 0.3, ek: 1, renk: karis(c.r, c.a, 0.5), alfa: 0 }), t0 = S.t;
   her(() => { const t = S.t - t0; dis.don = t * 0.9 * yon; ic.don = -t * 1.6 * yon; return true; }, 4); tw(dis, { w: ch * 2, h: ch * 2, alfa: 0.95 }, 560, 'o'); tw(ic, { w: ch * 1.42, h: ch * 1.42, alfa: 0.7 }, 640, 'o');
@@ -542,11 +543,11 @@ async function sMontaj() {
 }
 // Yeraltı: önce dev el, sonra Erlik
 async function sErlik() {
-  sahneBosalt(); S.son.bant = 0.16; kamKur({ zoom: 1.12 }); S.son.karart = 1; arka({ tip: 1, r1: [0.22, 0.015, 0.01], r2: [0.75, 0.16, 0.02], r3: [0.015, 0, 0.004], hiz: 0.55 }); karart(0, 900); ses('gurultu'); yazi('Ama yerin yedi kat altında', 2300); tw(S.kam, { zoom: 1 }, 5600, 'o');
+  sahneBosalt(); S.son.bant = 0.16; kamKur({ zoom: 1.12 }); S.son.karart = 1; arka({ tip: 1, r1: [0.22, 0.015, 0.01], r2: [0.75, 0.16, 0.02], r3: [0.015, 0, 0.004], hiz: 0.55 }); karart(0, 900); ses('gurultu'); yazi(T('Ama yerin yedi kat altında'), 2300); tw(S.kam, { zoom: 1 }, 5600, 'o');
   const alt = yer(0.5, 1.04), hE = boyY(0.66, 0.3), l = levha({ doku: doku(`${G}arena/e_el.webp`), x: alt[0], y: alt[1] - hE, z: 0.3, w: hE * 0.7, h: hE, ay: 1, renk: [1.15, 1, 1] }); kaynak({ hiz: 60, p: alt, yay: [boyX(0.6), 0.2, 0.4], v: [0, 2.2, 0], vr: [0.5, 0.9, 0], omur: [1.2, 2.6], boy: [0.08, 0.02], renk: [[1, 0.8, 0.4], [1, 0.2, 0.04]], hucre: H8.kor, girdap: 1.2 }); kaynak({ hiz: 12, p: alt, yay: [boyX(0.6), 0.2, 0.3], v: [0, 1.2, 0], omur: [0.8, 1.3], boy: [1.2, 1.8], renk: [[1, 1, 1], [1, 0.6, 0.45]], kare: 64, ek: 0.75, alfa: 0.8 });
   await bekle(500); sars(0.7); ses('yarilma'); tw(l, { y: alt[1] + 0.1 }, 900, 'geri'); await bekle(1500); tw(l, { y: alt[1] - hE }, 520, 'i2'); await bekle(330);
   const q = SAHNE.erlik, p = yer(0.5, 0.36), h = boyY(1.18), e = levha({ doku: portre('erlik'), x: p[0], y: p[1] - 0.6, z: 0, w: h * 760 / 1064, h, ax: q.p[0], ay: q.p[1], renk: [0.02, 0.005, 0.005], alfa: 0 }); tw(e, { alfa: 1, y: p[1] }, 900, 'o'); await bekle(720); gozler(e, q.g, [1, 0.13, 0.04], 0.6); ses('goz'); sars(0.35); await bekle(420);
-  yazi('Erlik Han uyandı.', 2100); ses('kukreme_erlik'); tw(e, { renk: [1.2, 0.98, 0.92] }, 500, 'o2'); tw(e, { w: e.w * 1.08, h: h * 1.08 }, 2000, 'dz'); flas([1, 0.35, 0.1], 0.45, 500); sars(1.1); dalga(...p, { guc: 0.07, boy: 1.2, ms: 900 }); await bekle(1850); await karart(1, 200);
+  yazi(T('Erlik Han uyandı.'), 2100); ses('kukreme_erlik'); tw(e, { renk: [1.2, 0.98, 0.92] }, 500, 'o2'); tw(e, { w: e.w * 1.08, h: h * 1.08 }, 2000, 'dz'); flas([1, 0.35, 0.1], 0.45, 500); sars(1.1); dalga(...p, { guc: 0.07, boy: 1.2, ms: 900 }); await bekle(1850); await karart(1, 200);
 }
 // Kurt ile Erlik karşı karşıya: ekran çapraz yarılır, bakışırlar, sonra tek çarpışma
 async function sKarsi() {
@@ -563,7 +564,7 @@ async function sKarsi() {
 // Beyazdan başlığa: logo iner, oyunun ana ekranı aynı sahnede açılır
 async function sLogo() {
   sahneBosalt(); S.son.flas = [1, 1, 1, 1]; kamKur(); await arenaKoy(ARENA.baslik, 0); const a = kurtKoy(); kamKur({ zoom: 1.12 }); a.mix = 1; ulu(a, 2600); tw(S.son, { flas: [1, 1, 1, 0] }, 1300, 'o2'); tw(S.kam, { zoom: 1 }, 4200, 'o'); ses('zafer_gong');
-  if (S.atla < 9) { const y = $('snYazi'); y.className = 'sn-yazi logolu'; y.innerHTML = `<div class="logo"><img src="${G}ui/logo.webp" alt="Destan Kartları" width="900" height="520"></div><span class="alt" style="--ms:${Math.round(3300 * S.k())}ms">Kutunu kuşan, destanını yaz.</span>`; }
+  if (S.atla < 9) { const y = $('snYazi'); y.className = 'sn-yazi logolu'; y.innerHTML = `<div class="logo"><img src="${G}ui/logo.webp" alt="Destan Kartları" width="900" height="520"></div><span class="alt" style="--ms:${Math.round(3300 * S.k())}ms">${T('Kutunu kuşan, destanını yaz.')}</span>`; }
   const o = yer(0.5, 0.17, 0.5); bekle(250).then(() => { parca({ n: 60, p: o, yay: [0.9, 0.35, 0.05], sac: [0.4, 2.2], omur: [0.9, 2], boy: [0.14, 0.03], renk: [EL.altin.a, EL.altin.r], hucre: H8.yildiz, sur: 1.4 }); parla(o, EL.altin.r, 3.4, 900); }); await bekle(3400);
 }
 // Sahneleri tek tek denemek için

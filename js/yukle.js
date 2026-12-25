@@ -1,4 +1,5 @@
 // Yükleme: sahnenin kurulumu, düello öncesi görsellerin hazırlanması ve ilerleme perdesi.
+import { T } from './dil.js';
 import { MONSTERS, CARDS } from './data.js';
 import { $, k } from './common.js';
 import { S, sahneKur, atlasKur, arenaYukle, arenaKaldir, temizle, kamSifirla, sonSifirla, tw } from './sahne.js';
@@ -44,7 +45,7 @@ const SOZ = [
 // Uzun süren yüklemede ilerleme perdesini gösterir; kısa sürerse hiç görünmez
 export async function yukleGoster(isler, ad = '', { hemen = false } = {}) {
   const el = $('yukle'), n = isler.length || 1; let biten = 0;
-  $('ykAd').textContent = ad; $('ykSoz').textContent = SOZ[Math.floor(Math.random() * SOZ.length)];
+  $('ykAd').textContent = ad; $('ykSoz').textContent = T(SOZ[Math.floor(Math.random() * SOZ.length)]);
   $('ykBar').style.setProperty('--w', '4%');
   const ac = () => { el.hidden = false; }, t = hemen ? (ac(), 0) : setTimeout(ac, 280);
   const son = Promise.all(isler.map((p) => Promise.resolve(p).catch(() => 0).then(() => { biten++; $('ykBar').style.setProperty('--w', `${4 + (biten / n) * 96}%`); })));

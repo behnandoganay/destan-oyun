@@ -549,5 +549,10 @@ export async function uyan(yan) {
   const a = S.aktor[yan]; if (!a) return;
   const p = goz(a); parca({ n: 16, p: [p[0], p[1] + 0.3, p[2] + 0.1], sac: [1.2, 3], omur: [0.4, 0.9], boy: [0.22, 0.05], renk: [[1, 0.95, 0.7], [1, 0.8, 0.25]], hucre: H8.yildiz5, ek: 0.5, don: [0, 6], vdon: [-8, 8] }); auraPatla(a, EL.altin); tw(a, { ey: 1.08, ex: 0.96 }, 110).then(() => tw(a, { ey: 1, ex: 1 }, 260, 'geri')); await bekle(420);
 }
+// Yetenek işledi: göğsünden altın bir halka açılır
+export function yetenek(yan) {
+  const a = S.aktor[yan]; if (!a) return;
+  const p = gogus(a); halka(p, EL.altin.a, { boy: 2, ms: 520 }); isik(...p, EL.altin.r, 2.2, 1.1, 0.5); tamgalar(a, EL.altin, 5);
+}
 export function iyiles(yan) { const a = S.aktor[yan]; if (a) return sifa(a, { ms: 650, n: 20 }); return bekle(300); }
 export { arenaKoy, HAMLE, KART, TUZAK };
