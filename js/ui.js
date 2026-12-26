@@ -21,7 +21,7 @@ import { sahneBaslat, duelloYukle, gorselVar } from './yukle.js';
 import { ses, muzik, sesAcik, muzikAcik, sesAyarla } from './ses.js';
 import { T, dil, dilAyarla, DILLER } from './dil.js';
 
-const G = { st: null, view: null, busy: false, log: [], lastEl: null, team: null, deck: null, R: RAKIPLER[0], faz2: false, arena: null, hamle: null, tuzak: null, sifali: false, kesif: [] };
+const G = { st: null, view: null, busy: false, log: [], lastEl: null, team: null, deck: null, R: RAKIPLER[0], faz2: false, arena: null, hamle: null, tuzak: null, sifali: false, kesif: [], cekilecek: { p: 0, e: 0 } };
 const rAdIn = () => iyelik(G.R.ad);
 const karsi = (side) => (side === 'p' ? 'e' : 'p');
 const elRenk = (el) => ELEMENTS[el]?.renk || '#efc566';
@@ -146,7 +146,7 @@ function renderSlots(side, yeni = -1) {
 
 function renderTop() {
   const e = P('e');
-  $('eHand').innerHTML = e.hand.map(() => '<div class="cardback"></div>').join('');
+  $('eHand').innerHTML = e.hand.slice(0, Math.max(0, e.hand.length - G.cekilecek.e)).map(() => '<div class="cardback"></div>').join('');
   $('eDeck').innerHTML = `${T('Deste')}<br><b>${e.deck.length}</b>`;
   // Rakibin kutu: kendi turunda anlık, senin turunda bir sonraki turunda alacağı
   const live = G.st.side === 'e', val = live ? e.kut : Math.min(e.turns + 2, MAX_KUT);
@@ -169,10 +169,15 @@ const probe = (hi) => ({
   target: needsTarget(G.st, 'p', hi) ? 0 : undefined,
 });
 
+// Durum önce, olaylar sonra gelir: henüz oynatılmamış çekişlerin kartı elde görünmez (G.cekilecek).
+// Geliş animasyonu el yeniden çizilse de kaldığı yerden sürer (cekilen: sıra -> başlangıç anı).
+let cekilen = {};
 function renderHand(yeni = false) {
-  const p = P('p'), mine = G.st.side === 'p' && G.st.phase === 'main', son = p.hand.length - 1;
-  $('hand').innerHTML = p.hand.map((id, i) =>
-    `<div class="hc ${yeni && i === son ? 'yeni' : ''}" data-i="${i}" role="button" tabindex="0" aria-label="${esc(CARDS[id].ad)}">${cardHtml(id, `mini ${mine ? (canPlay(G.st, 'p', i, probe(i)) ? 'off' : 'ok') : ''}`, cardCost(G.st, 'p', id))}</div>`).join('');
+  const p = P('p'), mine = G.st.side === 'p' && G.st.phase === 'main', el = p.hand.slice(0, Math.max(0, p.hand.length - G.cekilecek.p)), an = performance.now();
+  if (yeni) cekilen[el.length - 1] = an;
+  for (const i in cekilen) if (i >= el.length || an - cekilen[i] > 450 * k()) delete cekilen[i];
+  $('hand').innerHTML = el.map((id, i) =>
+    `<div class="hc ${i in cekilen ? 'yeni' : ''}"${i in cekilen ? ` style="animation-delay:${Math.round(cekilen[i] - an)}ms"` : ''} data-i="${i}" role="button" tabindex="0" aria-label="${esc(CARDS[id].ad)}">${cardHtml(id, `mini ${mine ? (canPlay(G.st, 'p', i, probe(i)) ? 'off' : 'ok') : ''}`, cardCost(G.st, 'p', id))}</div>`).join('');
 }
 
 // Savaş alanı: rakibin kendi arenası, alan kartı oynanınca onun arenası; bossun ikinci aşamasında yeraltı yarılır
@@ -312,7 +317,7 @@ async function playEvent(e, i, olaylar) {
       render(); ses('tur');
       await stage('', 720, { banner: e.side === 'p' ? T('Senin sıran') : T`${rAdIn()} sırası`, color: e.side === 'p' ? 'var(--tur)' : 'var(--red)', cls: 'light' });
       break;
-    case 'draw': if (e.side === 'p') ses('cek'); renderHand(e.side === 'p'); renderTop(); await wait(160); break;
+    case 'draw': if (G.cekilecek[e.side]) G.cekilecek[e.side]--; if (e.side === 'p') ses('cek'); renderHand(e.side === 'p'); renderTop(); await wait(160); break;
     case 'summon':
       if (e.side === 'e') { G.view.niyet = null; renderNiyet(); }
       G.view.act[e.side] = e.idx; G.view.hp[e.side + e.idx] = e.hp; G.view.g[e.side + e.idx] = monAt(e.side, e.idx).destan;
@@ -533,8 +538,9 @@ async function hasar(e) {
 }
 
 async function playAll(events) {
+  for (const s of ['p', 'e']) G.cekilecek[s] = events.filter((e) => e.t === 'draw' && e.side === s).length;
   for (let i = 0; i < events.length; i++) await playEvent(events[i], i, events);
-  G.hamle = G.tuzak = null; G.sifali = false;
+  G.hamle = G.tuzak = null; G.sifali = false; G.cekilecek = { p: 0, e: 0 };
   $('duel').classList.remove('gizli');
   syncView();
   for (const s of ['p', 'e']) if (G.view.act[s] == null || G.view.hp[s + G.view.act[s]] <= 0) D.kaldir(s);
